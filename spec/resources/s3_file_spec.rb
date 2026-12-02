@@ -35,10 +35,9 @@ describe 'aws_s3_file' do
     end
   end
 
-  it 'delegates checksum and metadata convergence to remote_file without a HEAD request' do
-    client.stub_responses(:head_object, etag: %("#{Digest::MD5.hexdigest('unchanged')}"))
+  it 'delegates content and metadata convergence to remote_file' do
     expect(converge_file).to create_remote_file(local_file.path).with(mode: '0600', owner: 'root', sensitive: true)
-    expect(client.api_requests.map { |request| request[:operation_name] }).to eq([:get_object])
+    expect(client.api_requests.map { |request| request[:operation_name] }).to eq(%i(head_object get_object head_object))
   end
 
   it 'does not write the signed URL to the cookbook debug log' do
@@ -53,6 +52,20 @@ describe 'aws_s3_file' do
     it 'includes the exact version in the signed download request' do
       url = converge_file.find_resource(:remote_file, local_file.path).source.first
       expect(URI.decode_www_form(URI.parse(url).query).to_h).to include('versionId' => requested_version)
+    end
+
+    it 'reuses the local checksum only when the exact remote version and local content match' do
+      Dir.mktmpdir do |cache_root|
+        allow(Chef::Config).to receive(:[]).and_call_original
+        allow(Chef::Config).to receive(:[]).with(:file_cache_path).and_return(cache_root)
+        key = JSON.generate(['us-east-1', 'example-bucket', 'app.conf', requested_version, local_file.path])
+        record = { identity: ['"opaque"', requested_version, 9, nil], sha256: Digest::SHA256.hexdigest('unchanged') }
+        File.write(File.join(cache_root, "aws-s3-file-#{Digest::SHA256.hexdigest(key)}.json"), JSON.generate(record))
+        client.stub_responses(:head_object, etag: '"opaque"', version_id: requested_version, content_length: 9)
+
+        expect(converge_file).to create_remote_file(local_file.path).with(checksum: record[:sha256], mode: '0600', owner: 'root')
+        expect(client.api_requests.first[:params]).to include(version_id: requested_version)
+      end
     end
   end
 end

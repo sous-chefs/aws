@@ -83,13 +83,15 @@ action_class do
   end
 
   def do_s3_file(resource_action)
+    cache_path, identity, cached_checksum = download_cache(resource_action)
+    desired_checksum = new_resource.checksum || cached_checksum
     remote_file new_resource.name do
       path new_resource.path
       source s3_url
       owner new_resource.owner if new_resource.owner
       group new_resource.group if new_resource.group
       mode new_resource.mode if new_resource.mode
-      checksum new_resource.checksum if new_resource.checksum
+      checksum desired_checksum if desired_checksum
       backup new_resource.backup
       headers new_resource.headers if new_resource.headers
       use_etag new_resource.use_etag
@@ -106,5 +108,47 @@ action_class do
       end
       action resource_action
     end
+    return unless identity && !cached_checksum && ::File.file?(new_resource.path) && !Chef::Config[:why_run]
+    return unless remote_identity == identity
+
+    digest = ::Digest::SHA256.file(new_resource.path).hexdigest
+    file cache_path do
+      content JSON.generate('identity' => identity, 'sha256' => digest)
+      mode '0600'
+      backup false
+      sensitive true
+    end
+  end
+
+  def download_cache(resource_action)
+    return unless resource_action == :create && new_resource.use_etag && !new_resource.checksum && !new_resource.headers
+
+    require 'digest'
+    require 'json'
+    require 'time'
+    key = JSON.generate([new_resource.region, new_resource.bucket, s3_obj.key, new_resource.version_id, ::File.expand_path(new_resource.path)])
+    path = ::File.join(Chef::Config[:file_cache_path], "aws-s3-file-#{::Digest::SHA256.hexdigest(key)}.json")
+    identity = remote_identity
+    entry = read_cache_entry(path)
+    if identity && entry.is_a?(Hash) && entry['identity'] == identity && entry['sha256'].to_s.match?(/\A[0-9a-f]{64}\z/) &&
+       ::File.file?(new_resource.path) && ::Digest::SHA256.file(new_resource.path).hexdigest == entry['sha256']
+      [path, identity, entry['sha256']]
+    else
+      [path, identity, nil]
+    end
+  end
+
+  def read_cache_entry(path)
+    JSON.parse(::File.read(path))
+  rescue Errno::ENOENT, JSON::ParserError
+    nil
+  end
+
+  def remote_identity
+    request = { bucket: new_resource.bucket, key: s3_obj.key }
+    request[:version_id] = new_resource.version_id if new_resource.version_id
+    request[:request_payer] = 'requester' if new_resource.requester_pays
+    object = s3.head_object(request)
+    [object.etag, object.version_id, object.content_length, object.last_modified&.iso8601] if object.etag
   end
 end
