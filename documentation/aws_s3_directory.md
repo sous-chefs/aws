@@ -18,7 +18,8 @@ The resource adds a trailing slash to a non-empty `prefix` and discards that
 prefix when mapping object keys to local paths. Set `prefix ''` to download the
 whole bucket. Zero-byte folder markers are skipped. The resource rejects unsafe
 keys, file and directory collisions (including names that differ only in case
-or Unicode normalisation), and symlinks at managed paths. Keep the
+or Unicode normalisation), and symlinks at managed paths or above the download
+root. Use a canonical absolute path on hosts with symlinked system directories. Keep the
 destination tree under the control of this resource while it converges.
 
 `file_mode` defaults to `0600` and `directory_mode` to `0700`. Set `owner` and

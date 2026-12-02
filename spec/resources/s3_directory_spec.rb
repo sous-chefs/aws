@@ -8,7 +8,7 @@ describe 'aws_s3_directory' do
   step_into :aws_s3_directory
 
   let(:client) { Aws::S3::Client.new(region: 'eu-west-2', stub_responses: true) }
-  let(:root) { Dir.mktmpdir('aws-s3-directory-spec-') }
+  let(:root) { File.realpath(Dir.mktmpdir('aws-s3-directory-spec-')) }
   let(:destination) { File.join(root, 'config') }
   let(:requests) { client.api_requests.map { |request| request.values_at(:operation_name, :params) } }
 
@@ -65,6 +65,17 @@ describe 'aws_s3_directory' do
 
     expect { converge_download }.to raise_error(Chef::Exceptions::ValidationFailed, /Incompatible S3 download destination/)
     expect(requests.map(&:first)).to eq([:list_objects_v2])
+  end
+
+  it 'rejects a symlink above the download root before accessing S3' do
+    redirected = File.join(root, 'redirected')
+    Dir.mkdir(redirected)
+    File.symlink(redirected, destination)
+    allow(self).to receive(:destination).and_return(File.join(destination, 'config'))
+
+    expect { converge_download }.to raise_error(Chef::Exceptions::ValidationFailed, /Incompatible S3 download destination/)
+    expect(requests).to be_empty
+    expect(Dir.children(redirected)).to be_empty
   end
 
   it 'rejects an object that collides with a parent directory' do

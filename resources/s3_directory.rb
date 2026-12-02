@@ -50,7 +50,8 @@ action_class do
     objects = {}
     directories = { root => true }
     mapped_paths = {}
-    validate_destination(root, :directory?)
+    require 'pathname'
+    ::Pathname.new(root).ascend.reverse_each { |ancestor| validate_destination(ancestor.to_s, :directory?) }
 
     s3.list_objects_v2(bucket: new_resource.bucket, prefix: prefix).each_page do |page|
       page.contents.each do |object|
