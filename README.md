@@ -33,6 +33,8 @@ Included resources:
 - [S3 Object Uploads](documentation/aws_s3_object.md) (`aws_s3_object`)
 - [S3 Prefix Downloads](documentation/aws_s3_directory.md) (`aws_s3_directory`)
 - [S3 Block Public Access](documentation/aws_s3_public_access_block.md) (`aws_s3_public_access_block`)
+- [S3 Bucket Policies](documentation/aws_s3_bucket_policy.md) (`aws_s3_bucket_policy`)
+- [S3 Default Bucket Encryption](documentation/aws_s3_bucket_encryption.md) (`aws_s3_bucket_encryption`)
 - S3 Buckets (`aws_s3_bucket`)
 - Secondary IPs (`aws_secondary_ip`)
 - Security Groups (`aws_security_group`)
