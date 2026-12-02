@@ -6,20 +6,24 @@ unified_mode true
 use '_partial/_aws_common'
 
 property :delete_all_objects, [true, false], default: false
-property :versioning, [true, false], default: false, desired_state: false
+property :versioning, [true, false], desired_state: false
 
 include AwsCookbook::Ec2 # needed for aws_region helper
 
 action :create do
-  if s3_bucket.exists?
-    unless new_resource.versioning == versioning_enabled?
-      desired_state = new_resource.versioning ? 'Enabled' : 'Disabled'
-      update_versioning_status(desired_state)
-    end
-  else # create the bucket from scratch
+  exists = s3_bucket.exists?
+  unless exists
     converge_by "create S3 bucket #{new_resource.name}" do
       s3_bucket.create
       s3_bucket.wait_until_exists
+    end
+  end
+
+  if new_resource.property_is_set?(:versioning)
+    if new_resource.versioning
+      update_versioning_status('Enabled') unless exists && versioning_enabled?
+    elsif exists && versioning_enabled?
+      update_versioning_status('Suspended')
     end
   end
 end
