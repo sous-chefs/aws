@@ -1,0 +1,33 @@
+---
+name: S3 live acceptance
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  s3-live:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: s3-live
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_S3_TEST_LIVE: '1'
+      AWS_S3_TEST_ACCOUNT_ID: ${{ vars.AWS_S3_TEST_ACCOUNT_ID }}
+      AWS_S3_TEST_KMS_KEY_ARN: ${{ vars.AWS_S3_TEST_KMS_KEY_ARN }}
+      S3_CONTRACT_REGION: ${{ vars.AWS_S3_TEST_REGION }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: sous-chefs/.github/.github/actions/install-workstation@main
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_S3_TEST_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_S3_TEST_REGION }}
+          allowed-account-ids: ${{ vars.AWS_S3_TEST_ACCOUNT_ID }}
+      - name: Run live S3 contract
+        run: chef exec ruby test/integration/s3_contract/run.rb live

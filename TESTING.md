@@ -14,6 +14,50 @@ CI runs the `default` suite on every platform in `kitchen.dokken.yml`. The comma
 
 The `default` suite uses SDK stub responses and does not require live AWS credentials.
 
+## S3 contract tests
+
+The `s3-emulator` CI job starts a pinned AWS Emulator with generated credentials
+and verifies the cookbook over HTTPS. It checks bucket settings, versioned
+uploads, a presigned download of an older version, delete markers, and repeat
+convergence. A repeated file converge fails if Chef attempts another presigned
+object GET. The suite uses the S3 SDK installed with Chef Workstation.
+
+With AWS Emulator, Chef Workstation, `jq`, and `curl` installed on Linux, run:
+
+```sh
+bash test/integration/s3_contract/emulator.sh
+```
+
+For a running emulator in Docker, publish its HTTPS port only on loopback and
+copy the generated CA and credentials file from the container. Set
+`S3_EMULATOR_ENDPOINT`, `S3_EMULATOR_CA`, and `S3_EMULATOR_CREDENTIALS` to the
+loopback HTTPS URL and local file paths, then run
+`chef exec ruby test/integration/s3_contract/run.rb emulator`.
+
+### Opt-in live S3 acceptance
+
+The **S3 live acceptance** workflow is manual and runs only from `main`. Set up
+a GitHub environment named `s3-live`, restricted to `main`, and configure these
+environment variables:
+
+- `AWS_S3_TEST_ROLE_ARN`: GitHub OIDC role in a dedicated AWS test account.
+- `AWS_S3_TEST_ACCOUNT_ID`: that account's 12-digit ID.
+- `AWS_S3_TEST_REGION`: region for the disposable bucket and test KMS key.
+- `AWS_S3_TEST_KMS_KEY_ARN`: ARN of an existing customer-managed test key.
+
+Limit the role's OIDC trust to the `repo:sous-chefs/aws:environment:s3-live`
+subject and the `sts.amazonaws.com` audience. Give the role bucket and object
+permissions only for `sous-chefs-s3-contract-*`, including policy, versioning,
+encryption, public access block, and object version read/delete. Allow
+`kms:GenerateDataKey` and `kms:Decrypt` on the designated test key.
+
+The live run checks the caller's account before doing any work, creates a
+unique bucket, and waits 15 minutes for first-time versioning propagation.
+It additionally verifies inherited SSE-KMS and S3 Bucket Keys and tests a
+bucket-policy denial. Cleanup removes object versions, delete markers and the
+bucket. If a runner is forcibly interrupted, check the test account for a
+leftover bucket with the `sous-chefs-s3-contract-` prefix.
+
 ## Live AWS Validation
 
 Live suites are defined in `kitchen.live.yml` and grouped by capability:
