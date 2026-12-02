@@ -63,6 +63,25 @@ describe 'aws_s3_bucket_encryption' do
     expect(operations).to eq([:get_bucket_encryption])
   end
 
+  context 'with the AWS-managed S3 key' do
+    let(:key_arn) { nil }
+
+    it 'omits the key ID and skips a write when the default encryption already matches' do
+      rule = { apply_server_side_encryption_by_default: { sse_algorithm: 'aws:kms' }, bucket_key_enabled: true }
+      configuration = { rules: [rule] }
+      client.stub_responses(:get_bucket_encryption, [
+                              'ServerSideEncryptionConfigurationNotFoundError',
+                              { server_side_encryption_configuration: configuration },
+                            ])
+
+      converge_encryption
+      converge_encryption
+
+      expect(operations).to eq(%i(get_bucket_encryption put_bucket_encryption get_bucket_encryption))
+      expect(client.api_requests[1][:params][:server_side_encryption_configuration]).to eq(configuration)
+    end
+  end
+
   context 'with SSE-S3' do
     let(:algorithm) { 'AES256' }
     let(:key_arn) { nil }
