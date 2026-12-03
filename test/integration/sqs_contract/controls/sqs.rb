@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'aws-sdk-sqs'
+require 'json'
 require ENV.fetch('AWS_INTEGRATION_HARNESS')
 
 prefix = ENV.fetch('SQS_CONTRACT_PREFIX')
@@ -20,8 +21,27 @@ control 'sqs-lifecycle' do
       end
     else
       queue_url = sqs.get_queue_url(queue_name: name).queue_url
+      attributes = sqs.get_queue_attributes(queue_url: queue_url, attribute_names: ['All']).attributes
+      tags = sqs.list_queue_tags(queue_url: queue_url).tags || {}
+      if phase == 'reset'
+        describe attributes['Policy'].to_s do
+          it { should be_empty }
+        end
+        describe tags do
+          it { should be_empty }
+        end
+      else
+        statement = JSON.parse(attributes.fetch('Policy')).fetch('Statement').first
+        describe statement do
+          its(['Resource']) { should eq attributes.fetch('QueueArn') }
+          its(['Action']) { should eq(phase == 'create' ? 'sqs:SendMessage' : 'sqs:GetQueueAttributes') }
+        end
+        describe tags do
+          it { should eq(phase == 'create' ? { 'Suite' => 'sqs', 'Initial' => 'yes' } : { 'Suite' => 'updated' }) }
+        end
+      end
       describe name do
-        subject { sqs.get_queue_attributes(queue_url: queue_url, attribute_names: ['All']).attributes }
+        subject { attributes }
         its(['VisibilityTimeout']) { should eq(phase == 'create' ? '45' : '90') }
         its(['DelaySeconds']) { should eq '1' }
         its(['MessageRetentionPeriod']) { should eq '86400' }
