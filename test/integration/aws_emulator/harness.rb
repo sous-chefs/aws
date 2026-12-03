@@ -57,9 +57,15 @@ module AwsIntegration
 
     def verify(control, env)
       command = ENV.fetch('AWS_INTEGRATION_INSPEC', 'inspec')
-      success = system(@env.merge(env), command, 'exec', @suite, '--controls', control,
-                       '--chef-license', 'accept-no-persist', '--no-create-lockfile', '--reporter', 'cli')
-      raise "InSpec control failed: #{control}" unless success
+      output, status = Open3.capture2e(@env.merge(env), command, 'exec', @suite, '--controls', control,
+                                       '--chef-license', 'accept-no-persist', '--no-create-lockfile', '--reporter', 'cli')
+      unless status.success?
+        warn output.gsub(%r{(https?://[^\s?]+)\?[^\s]+}, '\1?[redacted]')
+        raise "InSpec control failed: #{control}"
+      end
+
+      puts "InSpec: #{control}"
+      puts output.lines.grep(/^(Profile|Test) Summary:/).map { |line| line.gsub(/\e\[[0-9;]*m/, '').strip }
     end
 
     private

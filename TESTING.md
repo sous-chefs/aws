@@ -10,7 +10,7 @@ chef exec rspec --format documentation
 KITCHEN_LOCAL_YAML=kitchen.dokken.yml kitchen test default-ubuntu-2404 --destroy=always
 ```
 
-CI runs the `default` suite on every platform in `kitchen.dokken.yml`. The command above runs only Ubuntu 24.04 locally; omit the instance name to run the full matrix.
+CI runs the `default` suite once on Ubuntu 24.04 as an API smoke test. The full Dokken platform list remains available locally. Omit the instance name to run all configured platforms.
 
 The `default` suite uses SDK stub responses and does not require live AWS credentials.
 
@@ -18,7 +18,9 @@ The `default` suite uses SDK stub responses and does not require live AWS creden
 
 The **AWS Emulator** CI jobs start the same pinned emulator with generated
 credentials. Each suite uses the shared Chef runner and an InSpec profile to
-verify service state over HTTPS with Workstation's bundled SDKs.
+verify service state over HTTPS with Workstation's bundled SDKs. Successful
+InSpec checks print the control name and result counts. Failed checks print
+the full InSpec diagnostics.
 
 - S3 verifies bucket settings, an encryption change from seeded SSE-KMS to
   SSE-S3, versioned uploads, presigned downloads, delete markers, and repeat
