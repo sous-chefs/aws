@@ -107,6 +107,7 @@ describe 'aws_ebs_volume' do
     end
 
     it 'sends only changed fields and skips an unchanged request' do
+      client.stub_responses(:describe_volumes_modifications, 'InvalidVolumeModification.NotFound')
       client.stub_responses(:modify_volume, volume_modification: { modification_state: 'completed', target_size: 8, target_iops: 3500 })
 
       converge_volume(:modify, volume_id: 'vol-example', size: 8, piops: 3500)

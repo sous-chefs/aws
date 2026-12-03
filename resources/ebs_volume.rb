@@ -408,6 +408,8 @@ action_class do
 
   def current_modification(volume_id)
     ec2.describe_volumes_modifications(volume_ids: [volume_id]).volumes_modifications.first
+  rescue Aws::EC2::Errors::InvalidVolumeModificationNotFound
+    nil
   end
 
   def modification_matches?(modification, desired)
