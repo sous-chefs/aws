@@ -16,6 +16,7 @@ describe 'aws_ebs_volume' do
   end
 
   def converge_volume(operation, **properties)
+    chef_runner_instance.node.automatic['ec2'] = { 'instance_id' => 'i-example' }
     chef_runner_instance.converge_block do
       aws_ebs_volume 'example-volume' do
         region 'us-west-2'
@@ -46,6 +47,26 @@ describe 'aws_ebs_volume' do
     client.stub_responses(:describe_volumes, 'UnauthorizedOperation')
 
     expect { converge_volume(:delete, volume_id: 'vol-example') }.to raise_error(Aws::EC2::Errors::UnauthorizedOperation)
+    expect(requests).to eq([:describe_volumes])
+  end
+
+  it 'remembers an existing attachment without attaching it again' do
+    client.stub_responses(:describe_volumes, volumes: [{
+                            volume_id: 'vol-example', state: 'in-use',
+                            attachments: [{ instance_id: 'i-example', device: '/dev/sdf', state: 'attached' }]
+                          }])
+
+    run = converge_volume(:attach, volume_id: 'vol-example', device: '/dev/sdf')
+
+    expect(run.node.run_state.dig('aws_cookbook', 'ebs_volume_ids', 'example-volume')).to eq('vol-example')
+    expect(requests).to eq([:describe_volumes])
+  end
+
+  it 'skips detaching an available volume without instance metadata' do
+    client.stub_responses(:describe_volumes, volumes: [{ volume_id: 'vol-example', state: 'available', attachments: [] }])
+
+    converge_volume(:detach, volume_id: 'vol-example')
+
     expect(requests).to eq([:describe_volumes])
   end
 end

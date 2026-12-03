@@ -70,32 +70,36 @@ end
 action :attach do
   raise 'The device property is required for attachment' unless new_resource.device
 
-  # determine_volume returns a Hash, not a Mash, and the keys are
-  # symbols, not strings.
-  vol = determine_volume
-
-  if vol[:state] == 'in-use'
-    Chef::Log.info("Vol: #{vol}")
-    vol[:attachments].each do |attachment|
-      if attachment[:instance_id] != instance_id
-        raise "Volume with id #{vol[:volume_id]} exists but is attached to instance #{attachment[:instance_id]}"
-      else
-        Chef::Log.debug('Volume is already attached')
-      end
+  volume = determine_volume
+  target_instance = instance_id
+  target_device = new_resource.device
+  if volume.attachments.empty?
+    converge_by("attach volume #{volume.volume_id} to #{target_instance} as #{target_device}") do
+      ec2.attach_volume(volume_id: volume.volume_id, instance_id: target_instance, device: target_device)
+      wait_for_attachment(volume.volume_id, target_instance, target_device, new_resource.timeout)
+      mark_delete_on_termination(target_device, volume.volume_id, target_instance) if new_resource.delete_on_termination
+      remember_volume_id(volume.volume_id)
     end
   else
-    converge_by("attach the volume #{vol[:volume_id]} to instance #{instance_id} as #{new_resource.device}") do
-      attach_volume(vol[:volume_id], instance_id, new_resource.device, new_resource.timeout)
-      mark_delete_on_termination(new_resource.device, vol[:volume_id], instance_id) if new_resource.delete_on_termination
-      remember_volume_id(vol[:volume_id])
-    end
+    attachment = volume.attachments.find { |entry| entry.instance_id == target_instance && entry.device == target_device }
+    raise "Volume #{volume.volume_id} is attached to a different instance or device" unless attachment
+    raise "Volume #{volume.volume_id} is currently detaching" if attachment.state == 'detaching'
+
+    wait_for_attachment(volume.volume_id, target_instance, target_device, new_resource.timeout) unless attachment.state == 'attached'
+    remember_volume_id(volume.volume_id)
   end
 end
 
 action :detach do
-  vol = determine_volume
-  converge_by("detach volume with id: #{vol[:volume_id]}") do
-    detach_volume(vol[:volume_id], new_resource.timeout)
+  volume = determine_volume(allow_absent: true)
+  if volume && !volume.attachments.empty?
+    attachment = volume.attachments.find { |entry| entry.instance_id == instance_id }
+    if attachment && attachment.state != 'detaching'
+      converge_by("detach volume #{volume.volume_id} from #{attachment.instance_id}") do
+        ec2.detach_volume(volume_id: volume.volume_id, instance_id: attachment.instance_id, device: attachment.device)
+        wait_for_detachment(volume.volume_id, attachment, new_resource.timeout)
+      end
+    end
   end
 end
 
@@ -273,76 +277,35 @@ action_class do
     nv[:volume_id]
   end
 
-  # Attaches the volume and blocks until done (or times out)
-  def attach_volume(volume_id, instance_id, device, timeout)
-    Chef::Log.debug("Attaching #{volume_id} as #{device}")
-    ec2.attach_volume(volume_id: volume_id, instance_id: instance_id, device: device)
+  def wait_for_attachment(volume_id, target_instance, device, timeout)
+    Timeout.timeout(timeout) do
+      loop do
+        volume = volume_by_id(volume_id)
+        raise "Volume #{volume_id} disappeared while attaching" unless volume
 
-    # block until attached
-    begin
-      Timeout.timeout(timeout) do
-        loop do
-          vol = volume_by_id(volume_id)
-          if vol
-            attachment = vol[:attachments].find { |a| a[:state] == 'attached' }
-            if !attachment.nil?
-              if attachment[:instance_id] == instance_id
-                Chef::Log.info("Volume #{volume_id} is attached to #{instance_id}")
-                reload_ohai
-                break
-              else
-                raise "Volume is attached to instance #{vol[:aws_instance_id]} instead of #{instance_id}"
-              end
-            else
-              Chef::Log.debug("Volume is #{vol[:state]}")
-            end
-          end
-          sleep 3
-        end
+        attachment = volume.attachments.find { |entry| entry.instance_id == target_instance && entry.device == device }
+        break if attachment&.state == 'attached'
+
+        sleep 3
       end
-    rescue Timeout::Error
-      raise "Timed out waiting for volume attachment after #{timeout} seconds"
     end
+    reload_ohai
+  rescue Timeout::Error
+    raise "Timed out waiting for volume attachment after #{timeout} seconds"
   end
 
-  # Detaches the volume and blocks until done (or times out)
-  def detach_volume(volume_id, timeout)
-    vol = volume_by_id(volume_id)
-    attachment = vol[:attachments].find { |a| a[:instance_id] == instance_id }
-    if attachment.nil?
-      attached_instance_ids = vol[:attachments].collect { |a| a[:instance_id] }
-      Chef::Log.debug("EBS Volume #{volume_id} is not attached to this instance (attached to #{attached_instance_ids}). Skipping...")
-      return
-    end
-    Chef::Log.debug("Detaching #{volume_id}")
-    orig_instance_id = attachment[:instance_id]
-    ec2.detach_volume(volume_id: volume_id)
+  def wait_for_detachment(volume_id, attachment, timeout)
+    Timeout.timeout(timeout) do
+      loop do
+        volume = volume_by_id(volume_id)
+        break if volume.nil? || volume.attachments.none? { |entry| entry.instance_id == attachment.instance_id && entry.device == attachment.device }
 
-    # block until detached
-    begin
-      Timeout.timeout(timeout) do
-        loop do
-          vol = volume_by_id(volume_id)
-          if vol && vol[:state] != 'deleting'
-            poll_attachment = vol[:attachments].find { |a| a[:instance_id] == instance_id }
-            if poll_attachment.nil?
-              Chef::Log.info("Volume detached from #{orig_instance_id}")
-              reload_ohai
-              break
-            else
-              Chef::Log.debug("Volume: #{vol.inspect}")
-            end
-          else
-            Chef::Log.debug("Volume #{volume_id} no longer exists")
-            reload_ohai
-            break
-          end
-          sleep 3
-        end
+        sleep 3
       end
-    rescue Timeout::Error
-      raise "Timed out waiting for volume detachment after #{timeout} seconds"
     end
+    reload_ohai
+  rescue Timeout::Error
+    raise "Timed out waiting for volume detachment after #{timeout} seconds"
   end
 
   # Deletes the volume and blocks until done (or times out)
