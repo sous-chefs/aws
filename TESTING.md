@@ -22,18 +22,31 @@ verify service state over HTTPS with Workstation's bundled SDKs.
 
 - S3 verifies bucket settings, an encryption change from seeded SSE-KMS to
   SSE-S3, versioned uploads, presigned downloads, delete markers, and repeat
-  convergence without another presigned GET.
+  convergence without another presigned GET. It also downloads an object prefix
+  into a local directory and checks its content and permissions.
 - DynamoDB verifies table creation, the partition key and capacity, then
   confirms that a second Chef converge makes no changes.
+- Identity verifies IAM groups, users, roles and managed policies, and SSM
+  Parameter Store.
+- Orchestration verifies CloudFormation stacks, CloudWatch alarms, Kinesis
+  streams, and Route 53 hosted zones and records.
+- Compute exercises EC2, Auto Scaling and Classic Load Balancing resources.
 
-Each suite deletes its test resources, including when it uses an emulator that
-stays running between tests.
+The CloudWatch and SSM agent package, configuration and service lifecycles run
+in the separate host-agent Kitchen suite below.
+
+The launcher starts a fresh emulator for each suite and stops it on exit,
+discarding any state left after a failed converge. Use it for the orchestration
+and compute suites so a failed run cannot leave fixtures in a shared instance.
 
 With AWS Emulator, Chef Workstation, `jq`, and `curl` installed on Linux, run:
 
 ```sh
 bash test/integration/aws_emulator/run.sh s3
 bash test/integration/aws_emulator/run.sh dynamodb
+bash test/integration/aws_emulator/run.sh identity
+bash test/integration/aws_emulator/run.sh orchestration
+bash test/integration/aws_emulator/run.sh compute
 ```
 
 For a running emulator in Docker, publish its HTTPS port only on loopback and

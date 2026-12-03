@@ -84,6 +84,13 @@ control 'deleted-current-object' do
   end
 end
 
+control 'downloaded-prefix' do
+  describe file(File.join(ENV.fetch('S3_CONTRACT_ROOT'), 'prefix', 'object.txt')) do
+    its('content') { should eq 'second version' }
+    its('mode') { should cmp '0600' }
+  end
+end
+
 control 'bucket-policy-enforcement' do
   describe 'a read denied by the bucket policy' do
     it 'returns access denied' do

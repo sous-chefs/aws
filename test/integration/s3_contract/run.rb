@@ -57,6 +57,10 @@ class S3Contract
     @harness.verify('downloaded-file', @env)
     converge('download', unchanged: true)
 
+    converge('directory')
+    @harness.verify('downloaded-prefix', @env)
+    converge('directory', unchanged: true)
+
     converge('delete')
     converge('delete', unchanged: true)
     @harness.verify('deleted-current-object', @env)

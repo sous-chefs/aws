@@ -114,6 +114,8 @@ action :delete do
   }
   Chef::Log.info "Deleting Parameter: #{new_resource.path}"
   ssm_client.delete_parameter(request)
+rescue Aws::SSM::Errors::ParameterNotFound
+  Chef::Log.debug "Parameter already absent: #{new_resource.path}"
 end
 
 action_class do

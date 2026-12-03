@@ -89,7 +89,7 @@ action_class do
     else
       account_id = new_resource.account_id
     end
-    "arn:aws:iam::#{account_id}:policy/#{policy_name}"
+    "arn:aws:iam::#{account_id}:policy#{new_resource.path}#{policy_name}"
   end
 
   # policy_exists - logic for checking if the policy exists

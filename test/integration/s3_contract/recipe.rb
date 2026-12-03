@@ -53,6 +53,12 @@ when 'download'
     version_id ENV.fetch('S3_CONTRACT_VERSION')
     mode '0600'
   end
+when 'directory'
+  aws_s3_directory File.join(workspace, 'prefix') do
+    region aws_region
+    bucket bucket_name
+    prefix 'fixtures/'
+  end
 when 'delete'
   aws_s3_object object_key do
     region aws_region

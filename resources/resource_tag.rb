@@ -47,7 +47,7 @@ action :remove do
   new_resource.tags.each_key do |key|
     if current_tags.key?(key) && current_tags[key] == new_resource.tags[key]
       converge_by("delete tag '#{key}' on resource #{new_resource.resource_id} with value '#{current_tags[key]}'") do
-        ec2.delete_tags(resources: [new_resource.resource_id], tags: [{ key => new_resource.tags[key] }])
+        ec2.delete_tags(resources: [new_resource.resource_id], tags: [{ key: key, value: new_resource.tags[key] }])
       end
     else
       Chef::Log.debug("Key #{key} not present on the node or the specified value (#{new_resource.tags[key]}) does not match the tagged value")
