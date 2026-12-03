@@ -95,4 +95,38 @@ describe 'aws_sqs_queue' do
     end
     expect(requests).to be_empty
   end
+
+  it 'clears a KMS key when switching to SQS-managed encryption' do
+    client.stub_responses(:get_queue_url, queue_url: url)
+    client.stub_responses(:get_queue_attributes, attributes: { 'KmsMasterKeyId' => 'alias/aws/sqs', 'SqsManagedSseEnabled' => 'false' })
+
+    converge_queue(encryption: :sqs)
+
+    expect(requests.last).to eq([:set_queue_attributes, {
+                                  queue_url: url,
+                                  attributes: { 'SqsManagedSseEnabled' => 'true', 'KmsMasterKeyId' => '' },
+                                }])
+  end
+
+  it 'rejects KMS settings without KMS encryption' do
+    expect { converge_queue(encryption: :sqs, kms_master_key_id: 'alias/aws/sqs') }.to raise_error(ArgumentError, /KMS settings/)
+    expect(requests).to be_empty
+  end
+
+  it 'accepts equivalent redrive settings returned with a string receive count' do
+    attributes = {
+      'RedrivePolicy' => '{"maxReceiveCount":"5","deadLetterTargetArn":"arn:aws:sqs:us-west-2:123456789012:orders-dlq.fifo"}',
+    }
+    client.stub_responses(:get_queue_url, queue_url: url)
+    client.stub_responses(:get_queue_attributes, attributes: attributes)
+
+    converge_queue(redrive_policy: { deadLetterTargetArn: 'arn:aws:sqs:us-west-2:123456789012:orders-dlq.fifo', maxReceiveCount: 5 })
+
+    expect(requests.map(&:first)).to eq(%i(get_queue_url get_queue_attributes))
+  end
+
+  it 'rejects a blank key instead of disabling encryption' do
+    expect { converge_queue(encryption: :kms, kms_master_key_id: '') }.to raise_error(ArgumentError, /KMS key identifier/)
+    expect(requests).to be_empty
+  end
 end

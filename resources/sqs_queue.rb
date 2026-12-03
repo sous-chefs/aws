@@ -23,6 +23,19 @@ property :policy, [Hash, String, Symbol], callbacks: {
   'must be a policy hash, JSON string, or :none' => ->(value) { !value.is_a?(Symbol) || value == :none },
 }
 property :tags, Hash
+property :encryption, Symbol, equal_to: %i(sqs kms none)
+property :kms_master_key_id, String, callbacks: {
+  'must contain a KMS key identifier' => ->(value) { !value.strip.empty? },
+}
+property :kms_data_key_reuse_period_seconds, Integer, callbacks: {
+  'must be between 60 and 86400 seconds' => ->(value) { (60..86_400).cover?(value) },
+}
+property :redrive_policy, [Hash, Symbol], callbacks: {
+  'must be a redrive policy hash or :none' => ->(value) { value.is_a?(Hash) || value == :none },
+}
+property :redrive_allow_policy, [Hash, Symbol], callbacks: {
+  'must be a redrive allow policy hash or :none' => ->(value) { value.is_a?(Hash) || value == :none },
+}
 
 action :create do
   tags = desired_tags
@@ -40,7 +53,9 @@ action :create do
   else
     attributes['FifoQueue'] = 'true' if fifo_queue?
     converge_by("create SQS queue #{new_resource.queue_name}") do
-      attributes.delete('Policy') if attributes['Policy'] == ''
+      %w(Policy RedrivePolicy KmsMasterKeyId).each do |key|
+        attributes.delete(key) if attributes[key] == ''
+      end
       options = { queue_name: new_resource.queue_name, attributes: attributes }
       options[:tags] = tags if tags
       sqs.create_queue(**options)
@@ -93,7 +108,56 @@ action_class do
       'ReceiveMessageWaitTimeSeconds' => new_resource.receive_message_wait_time_seconds,
     }.compact.merge(fifo).transform_values(&:to_s)
     attributes['Policy'] = policy_value if new_resource.policy
+    attributes['RedrivePolicy'] = redrive_policy_value if new_resource.redrive_policy
+    attributes['RedriveAllowPolicy'] = redrive_allow_policy_value if new_resource.redrive_allow_policy
+    attributes.merge(encryption_attributes)
+  end
+
+  def encryption_attributes
+    mode = new_resource.encryption
+    key = new_resource.kms_master_key_id
+    reuse = new_resource.kms_data_key_reuse_period_seconds
+    raise ArgumentError, 'KMS settings require encryption :kms' if mode != :kms && (key || reuse)
+    return {} unless mode
+
+    attributes = { 'SqsManagedSseEnabled' => (mode == :sqs).to_s, 'KmsMasterKeyId' => '' }
+    if mode == :kms
+      attributes['KmsMasterKeyId'] = key || 'alias/aws/sqs'
+      attributes['KmsDataKeyReusePeriodSeconds'] = reuse.to_s if reuse
+    end
     attributes
+  end
+
+  def redrive_policy_value
+    return '' if new_resource.redrive_policy == :none
+
+    policy = new_resource.redrive_policy.transform_keys(&:to_s)
+    arn = policy['deadLetterTargetArn']
+    count = policy['maxReceiveCount']
+    unless arn.is_a?(String) && !arn.empty? && count.is_a?(Integer) && count.positive?
+      raise ArgumentError, 'redrive_policy requires deadLetterTargetArn and a positive integer maxReceiveCount'
+    end
+
+    JSON.generate(deadLetterTargetArn: arn, maxReceiveCount: count)
+  end
+
+  def redrive_allow_policy_value
+    return JSON.generate(redrivePermission: 'allowAll') if new_resource.redrive_allow_policy == :none
+
+    policy = new_resource.redrive_allow_policy.transform_keys(&:to_s)
+    permission = policy['redrivePermission']
+    sources = policy['sourceQueueArns']
+    if permission == 'byQueue'
+      unless sources.is_a?(Array) && (1..10).cover?(sources.length) && sources.all? { |arn| arn.is_a?(String) && !arn.empty? }
+        raise ArgumentError, 'byQueue requires between one and ten sourceQueueArns'
+      end
+
+      JSON.generate(redrivePermission: permission, sourceQueueArns: sources.uniq.sort)
+    elsif %w(allowAll denyAll).include?(permission) && !sources
+      JSON.generate(redrivePermission: permission)
+    else
+      raise ArgumentError, 'redrivePermission must be allowAll, denyAll, or byQueue; only byQueue accepts sourceQueueArns'
+    end
   end
 
   def policy_value
@@ -109,11 +173,32 @@ action_class do
   end
 
   def attribute_matches?(name, current, desired)
-    return current == desired unless name == 'Policy'
-    return current.to_s.empty? if desired.empty?
-    return false if current.to_s.empty?
+    case name
+    when 'KmsMasterKeyId'
+      current.to_s == desired
+    when 'SqsManagedSseEnabled'
+      (current || 'false') == desired
+    when 'Policy', 'RedrivePolicy', 'RedriveAllowPolicy'
+      comparable_document(name, current) == comparable_document(name, desired)
+    else
+      current == desired
+    end
+  end
 
-    JSON.parse(current) == JSON.parse(desired)
+  def comparable_document(name, value)
+    if value.to_s.empty?
+      return { 'redrivePermission' => 'allowAll' } if name == 'RedriveAllowPolicy'
+
+      return
+    end
+
+    document = JSON.parse(value)
+    if name == 'RedrivePolicy'
+      document['maxReceiveCount'] = document['maxReceiveCount'].to_i
+    elsif name == 'RedriveAllowPolicy' && document['sourceQueueArns']
+      document['sourceQueueArns'] = document['sourceQueueArns'].uniq.sort
+    end
+    document
   end
 
   def desired_tags
