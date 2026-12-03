@@ -20,7 +20,7 @@ logs = Aws::CloudWatchLogs::Client.new(region: region)
 
 Dir.mktmpdir('cloudwatch-live-') do |workspace|
   services = { 'cloudwatch' => :cloudwatch, 'cloudwatchlogs' => :cloudwatchlogs }
-  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), emulator: false, service: services)
+  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::cloudwatch_contract', emulator: false, service: services)
   begin
     harness.converge(env.merge('CLOUDWATCH_CONTRACT_PHASE' => 'create'))
     log_stream = { log_group_name: name, log_stream_name: 'live' }

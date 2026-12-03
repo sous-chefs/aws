@@ -13,7 +13,7 @@ env = { 'DYNAMODB_CONTRACT_TABLE' => table, 'DYNAMODB_CONTRACT_REGION' => region
 client = Aws::DynamoDB::Client.new(region: region, **AwsIntegration.emulator_options)
 
 Dir.mktmpdir('dynamodb-contract-') do |workspace|
-  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), emulator: true, service: 'dynamodb')
+  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::dynamodb_contract', emulator: true, service: 'dynamodb')
   begin
     harness.converge(env)
     client.wait_until(:table_exists, table_name: table)

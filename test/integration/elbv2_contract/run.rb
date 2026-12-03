@@ -24,7 +24,7 @@ begin
   }
   Dir.mktmpdir('elbv2-contract-') do |workspace|
     services = { 'elasticloadbalancingv2' => :elasticloadbalancingv2 }
-    harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), emulator: true, service: services)
+    harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::elbv2_contract', emulator: true, service: services)
     %w(create update detach delete).each do |phase|
       phase_env = env.merge('ELBV2_PHASE' => phase)
       harness.converge(phase_env)

@@ -17,6 +17,7 @@ control 'orchestration-created' do
   describe 'the Chef-managed CloudFormation stack' do
     subject { cloudformation.describe_stacks(stack_name: prefix).stacks.first }
     its('stack_status') { should eq 'CREATE_COMPLETE' }
+    its('parameters') { should include(have_attributes(parameter_key: 'Environment', parameter_value: 'integration')) }
     its('outputs') { should include(have_attributes(output_key: 'Environment', output_value: 'integration')) }
   end
 
