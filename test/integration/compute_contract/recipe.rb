@@ -35,7 +35,7 @@ aws_ebs_volume name do
   device '/dev/sdf'
   timeout 15
   tags('Contract' => name)
-  action(removing ? :detach : [:create, :attach])
+  action(removing ? [:snapshot, :detach] : [:create, :attach])
 end
 
 if removing

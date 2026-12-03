@@ -50,6 +50,12 @@ begin
     end
   end
 
+  cleanup << lambda do
+    ec2.describe_snapshots(owner_ids: ['self'], filters: [{ name: 'tag:Contract', values: [name] }]).snapshots.each do |snapshot|
+      ec2.delete_snapshot(snapshot_id: snapshot.snapshot_id)
+    end
+  end
+
   image = ec2.describe_images(owners: ['amazon'], filters: [{ name: 'architecture', values: ['x86_64'] }]).images.first
   raise 'No x86_64 Amazon AMI in the emulator' unless image
 

@@ -60,7 +60,6 @@ action :create do
                              new_resource.throughput,
                              new_resource.encrypted,
                              new_resource.kms_key_id)
-        add_tags(nvid)
         remember_volume_id(nvid)
       end
     end
@@ -131,9 +130,10 @@ end
 action :snapshot do
   vol = determine_volume
   converge_by("create a snapshot for volume: #{vol[:volume_id]}") do
-    snapshot = ec2.create_snapshot(volume_id: vol[:volume_id], description: new_resource.description)
-    add_tags(snapshot[:volume_id])
-    Chef::Log.info("Created snapshot of #{vol[:volume_id]} as #{snapshot[:volume_id]}")
+    request = { volume_id: vol.volume_id, description: new_resource.description }.compact
+    request.merge!(creation_tags('snapshot'))
+    snapshot = ec2.create_snapshot(request)
+    Chef::Log.info("Created snapshot #{snapshot.snapshot_id} of #{vol.volume_id}")
   end
 end
 
@@ -262,7 +262,7 @@ action_class do
     params[:snapshot_id] = snapshot_id if snapshot_id
     params[:size] = size if size
 
-    nv = ec2.create_volume(params)
+    nv = ec2.create_volume(params.merge(creation_tags('volume')))
     Chef::Log.debug("Created new #{nv[:encrypted] ? 'encryped' : ''} volume #{nv[:volume_id]}#{snapshot_id ? " based on #{snapshot_id}" : ''}")
 
     # block until created
@@ -361,12 +361,10 @@ action_class do
     end.run_action(:reload)
   end
 
-  def add_tags(resource_id)
-    unless new_resource.tags.nil? || new_resource.tags.empty?
-      new_resource.tags.each do |k, v|
-        Chef::Log.debug("add tag '#{k}' with value '#{v}' on resource #{resource_id}")
-        ec2.create_tags(resources: [resource_id], tags: [{ key: k, value: v }])
-      end
-    end
+  def creation_tags(resource_type)
+    return {} if new_resource.tags.empty?
+
+    tags = new_resource.tags.map { |key, value| { key: key, value: value } }
+    { tag_specifications: [{ resource_type: resource_type, tags: tags }] }
   end
 end

@@ -88,6 +88,11 @@ control 'compute-classic-deregistered' do
 end
 
 control 'compute-removed' do
+  describe 'snapshot tagged at creation' do
+    subject { ec2.describe_snapshots(owner_ids: ['self'], filters: [{ name: 'tag:Contract', values: [name] }]).snapshots }
+    it { should contain_exactly(have_attributes(volume_id: volumes.call.first.volume_id)) }
+  end
+
   describe 'EBS volume selected by ID' do
     it 'is absent' do
       expect { ec2.describe_volumes(volume_ids: [ENV.fetch('COMPUTE_SPARE_VOLUME')]) }.to raise_error(Aws::EC2::Errors::InvalidVolumeNotFound)
