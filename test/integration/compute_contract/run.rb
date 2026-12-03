@@ -94,8 +94,16 @@ begin
     iam.delete_instance_profile(instance_profile_name: name)
   end
 
+  spare_volume = ec2.create_volume(availability_zone: zone, size: 1).volume_id
+  cleanup << lambda do
+    ec2.delete_volume(volume_id: spare_volume)
+  rescue Aws::EC2::Errors::InvalidVolumeNotFound
+    nil
+  end
+
   env = {
     'COMPUTE_NAME' => name,
+    'COMPUTE_SPARE_VOLUME' => spare_volume,
     'COMPUTE_REGION' => region,
     'COMPUTE_ZONE' => zone,
     'COMPUTE_VPC' => vpc.vpc_id,

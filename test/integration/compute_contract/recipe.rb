@@ -38,6 +38,15 @@ aws_ebs_volume name do
   action(removing ? :detach : [:create, :attach])
 end
 
+if removing
+  aws_ebs_volume 'delete fixture volume by ID' do
+    region aws_region
+    volume_id ENV.fetch('COMPUTE_SPARE_VOLUME')
+    timeout 15
+    action :delete
+  end
+end
+
 aws_elastic_ip ENV.fetch('COMPUTE_ADDRESS') do
   region aws_region
   timeout 15
