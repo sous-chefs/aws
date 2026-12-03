@@ -62,6 +62,17 @@ describe 'aws_ebs_volume' do
     expect(requests).to eq([:describe_volumes])
   end
 
+  it 'uses existing attachment state to reconcile deletion on termination' do
+    automatic_attributes['ec2']['instance_id'] = 'i-example'
+    attachment = { instance_id: 'i-example', device: '/dev/sdf', state: 'attached', delete_on_termination: false }
+    volume = { volume_id: 'vol-example', state: 'in-use', attachments: [attachment] }
+    client.stub_responses(:describe_volumes, volumes: [volume])
+
+    converge_volume(:attach, volume_id: 'vol-example', device: '/dev/sdf', delete_on_termination: true)
+
+    expect(requests).to eq(%i(describe_volumes modify_instance_attribute))
+  end
+
   it 'skips detaching an available volume without instance metadata' do
     client.stub_responses(:describe_volumes, volumes: [{ volume_id: 'vol-example', state: 'available', attachments: [] }])
 

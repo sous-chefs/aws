@@ -86,9 +86,9 @@ action :attach do
     raise "Volume #{volume.volume_id} is currently detaching" if attachment.state == 'detaching'
 
     unless attachment.state == 'attached' || Chef::Config[:why_run]
-      wait_for_attachment(volume.volume_id, target_instance, target_device, new_resource.timeout)
+      attachment = wait_for_attachment(volume.volume_id, target_instance, target_device, new_resource.timeout)
     end
-    if new_resource.delete_on_termination && !delete_on_termination_enabled?(volume.volume_id, target_instance)
+    if new_resource.delete_on_termination && !attachment.delete_on_termination
       converge_by("set delete on termination for EBS volume #{volume.volume_id}") do
         mark_delete_on_termination(target_device, volume.volume_id, target_instance)
       end
@@ -289,18 +289,19 @@ action_class do
   end
 
   def wait_for_attachment(volume_id, target_instance, device, timeout)
-    Timeout.timeout(timeout) do
+    attached = Timeout.timeout(timeout) do
       loop do
         volume = volume_by_id(volume_id)
         raise "Volume #{volume_id} disappeared while attaching" unless volume
 
         attachment = volume.attachments.find { |entry| entry.instance_id == target_instance && entry.device == device }
-        break if attachment&.state == 'attached'
+        break attachment if attachment&.state == 'attached'
 
         sleep 3
       end
     end
     reload_ohai
+    attached
   rescue Timeout::Error
     raise "Timed out waiting for volume attachment after #{timeout} seconds"
   end
@@ -334,11 +335,6 @@ action_class do
     nil
   rescue Timeout::Error
     raise "Timed out waiting for volume #{volume_id} deletion after #{timeout} seconds"
-  end
-
-  def delete_on_termination_enabled?(volume_id, target_instance)
-    ec2.describe_instances(instance_ids: [target_instance]).reservations.flat_map(&:instances)
-       .flat_map(&:block_device_mappings).any? { |mapping| mapping.ebs&.volume_id == volume_id && mapping.ebs.delete_on_termination }
   end
 
   def mark_delete_on_termination(device_name, volume_id, instance_id)
