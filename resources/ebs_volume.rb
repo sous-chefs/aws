@@ -288,30 +288,27 @@ action_class do
     params[:snapshot_id] = snapshot_id if snapshot_id
     params[:size] = size if size
 
-    nv = ec2.create_volume(params.merge(creation_tags('volume')))
-    Chef::Log.debug("Created new #{nv[:encrypted] ? 'encryped' : ''} volume #{nv[:volume_id]}#{snapshot_id ? " based on #{snapshot_id}" : ''}")
+    volume_id = ec2.create_volume(params.merge(creation_tags('volume'))).volume_id
+    wait_for_volume_creation(volume_id, timeout, kms_key_id)
+    volume_id
+  end
 
-    # block until created
-    begin
-      Timeout.timeout(timeout) do
-        loop do
-          vol = volume_by_id(nv[:volume_id])
-          if vol
-            if %w(in-use available).include?(vol[:state])
-              Chef::Log.info("Volume #{nv[:volume_id]} is available")
-              break
-            else
-              Chef::Log.debug("Volume is #{vol[:state]}")
-            end
-          end
-          sleep 3
+  def wait_for_volume_creation(volume_id, timeout, kms_key_id)
+    kms_hint = ' Verify that the KMS key is enabled and that the caller is allowed to use it for EBS.' if kms_key_id
+    Timeout.timeout(timeout) do
+      loop do
+        state = volume_by_id(volume_id)&.state
+        break if %w(in-use available).include?(state)
+        if %w(error deleting deleted).include?(state)
+          raise "EBS volume #{volume_id} entered #{state} while waiting for creation.#{kms_hint}"
         end
-      end
-    rescue Timeout::Error
-      raise "Timed out waiting for volume creation after #{timeout} seconds"
-    end
 
-    nv[:volume_id]
+        sleep 3
+      end
+    end
+    Chef::Log.info("Volume #{volume_id} is available")
+  rescue Timeout::Error
+    raise "Timed out waiting for EBS volume #{volume_id} creation after #{timeout} seconds.#{kms_hint}"
   end
 
   def wait_for_attachment(volume_id, target_instance, device, timeout)

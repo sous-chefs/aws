@@ -5,6 +5,7 @@ require 'aws-sdk-autoscaling'
 require 'aws-sdk-ec2'
 require 'aws-sdk-elasticloadbalancing'
 require 'aws-sdk-iam'
+require 'aws-sdk-kms'
 require 'securerandom'
 require 'tmpdir'
 require_relative '../aws_emulator/harness'
@@ -22,6 +23,10 @@ iam = Aws::IAM::Client.new(**options)
 cleanup = []
 
 begin
+  kms = Aws::KMS::Client.new(**options)
+  key = kms.create_key.key_metadata
+  cleanup << -> { kms.schedule_key_deletion(key_id: key.key_id, pending_window_in_days: 7) }
+
   vpc = ec2.create_vpc(cidr_block: '10.22.0.0/16').vpc
   cleanup << -> { ec2.delete_vpc(vpc_id: vpc.vpc_id) }
 
@@ -109,6 +114,7 @@ begin
 
   env = {
     'COMPUTE_NAME' => name,
+    'COMPUTE_KMS_KEY_ARN' => key.arn,
     'COMPUTE_SPARE_VOLUME' => spare_volume,
     'COMPUTE_REGION' => region,
     'COMPUTE_ZONE' => zone,
