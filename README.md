@@ -15,6 +15,7 @@ This is a resource-only cookbook. The legacy top-level recipes `aws::default` an
 Included resources:
 
 - CloudFormation Stack Management (`aws_cloudformation_stack`)
+- [Application and Network Load Balancers](documentation/aws_elbv2.md)
 - CloudWatch (`aws_cloudwatch`)
 - CloudWatch Instance Monitoring (`aws_instance_monitoring`)
 - DynamoDB (`aws_dynamodb_table`)
