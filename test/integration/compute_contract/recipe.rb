@@ -77,6 +77,8 @@ end
 
 aws_elastic_lb name do
   region aws_region
+  scheme 'internal'
+  target_instance_id instance
   subnets [subnet]
   listeners [{ protocol: 'HTTP', load_balancer_port: 80, instance_protocol: 'HTTP', instance_port: 8080 }]
   action(removing ? [:deregister, :delete] : [:create, :register])

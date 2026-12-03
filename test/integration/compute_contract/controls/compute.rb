@@ -69,6 +69,7 @@ control 'compute-configured' do
 
   describe 'Classic Load Balancer' do
     subject { load_balancers.call.first }
+    its('scheme') { should eq 'internal' }
     its('instances') { should contain_exactly(have_attributes(instance_id: instance_id)) }
     its('subnets') { should contain_exactly ENV.fetch('COMPUTE_SUBNET') }
   end
