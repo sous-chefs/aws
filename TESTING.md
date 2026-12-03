@@ -161,3 +161,17 @@ the alarm to enter `ALARM`, and deletes the test resources on exit.
 AWS_CLOUDWATCH_TEST_LIVE=1 AWS_CLOUDWATCH_TEST_ACCOUNT=123456789012 \
   chef exec ruby test/integration/cloudwatch_contract/live.rb
 ```
+
+### Opt-in live EBS acceptance
+
+Use a disposable running test instance and a KMS key ARN that the test role can
+use for EBS. The runner checks the account and verifies the volume is encrypted
+with that key and attached on the selected unused device. It detaches and
+deletes the test volume on exit.
+
+```bash
+AWS_EBS_TEST_LIVE=1 AWS_EBS_TEST_ACCOUNT=123456789012 \
+  AWS_EBS_TEST_REGION=us-west-2 AWS_EBS_TEST_INSTANCE=i-example \
+  AWS_EBS_TEST_KMS_KEY_ARN=arn:aws:kms:us-west-2:123456789012:key/example \
+  chef exec ruby test/integration/ebs_live/run.rb
+```
