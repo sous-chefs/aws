@@ -88,6 +88,11 @@ action :attach do
     unless attachment.state == 'attached' || Chef::Config[:why_run]
       wait_for_attachment(volume.volume_id, target_instance, target_device, new_resource.timeout)
     end
+    if new_resource.delete_on_termination && !delete_on_termination_enabled?(volume.volume_id, target_instance)
+      converge_by("set delete on termination for EBS volume #{volume.volume_id}") do
+        mark_delete_on_termination(target_device, volume.volume_id, target_instance)
+      end
+    end
     remember_volume_id(volume.volume_id)
   end
 end
@@ -98,7 +103,9 @@ action :detach do
     attachment = volume.attachments.find do |entry|
       entry.instance_id == instance_id && (!new_resource.device || entry.device == new_resource.device)
     end
-    if attachment && attachment.state != 'detaching'
+    if attachment&.state == 'detaching'
+      wait_for_detachment(volume.volume_id, attachment, new_resource.timeout) unless Chef::Config[:why_run]
+    elsif attachment
       converge_by("detach volume #{volume.volume_id} from #{attachment.instance_id}") do
         ec2.detach_volume(volume_id: volume.volume_id, instance_id: attachment.instance_id, device: attachment.device)
         wait_for_detachment(volume.volume_id, attachment, new_resource.timeout)
@@ -327,6 +334,11 @@ action_class do
     nil
   rescue Timeout::Error
     raise "Timed out waiting for volume #{volume_id} deletion after #{timeout} seconds"
+  end
+
+  def delete_on_termination_enabled?(volume_id, target_instance)
+    ec2.describe_instances(instance_ids: [target_instance]).reservations.flat_map(&:instances)
+       .flat_map(&:block_device_mappings).any? { |mapping| mapping.ebs&.volume_id == volume_id && mapping.ebs.delete_on_termination }
   end
 
   def mark_delete_on_termination(device_name, volume_id, instance_id)
