@@ -128,7 +128,7 @@ begin
 
   Dir.mktmpdir('compute-contract-') do |workspace|
     services = { 'ec2' => :ec2, 'autoscaling' => :autoscaling, 'elasticloadbalancing' => :elasticloadbalancing }
-    harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), emulator: true, service: services)
+    harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::compute_contract', emulator: true, service: services, chef_config: File.join(__dir__, 'chef_config.rb'))
     harness.converge(env.merge('COMPUTE_PHASE' => 'configure'))
     harness.verify('compute-configured', env)
     harness.converge(env.merge('COMPUTE_PHASE' => 'configure'), unchanged: true)

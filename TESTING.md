@@ -18,9 +18,11 @@ The `default` suite uses SDK stub responses and does not require live AWS creden
 
 The **AWS Emulator** CI jobs start the same pinned emulator with generated
 credentials. Each suite uses the shared Chef runner and an InSpec profile to
-verify service state over HTTPS with Workstation's bundled SDKs. Successful
-InSpec checks print the control name and result counts. Failed checks print
-the full InSpec diagnostics.
+verify service state over HTTPS with Workstation's bundled SDKs. Fixture recipes
+and files live in the existing `test/fixtures/cookbooks/aws_test` cookbook.
+Chef loads the repository cookbook directly with gem installation disabled.
+Successful InSpec checks print the control name and result counts. Failed
+checks print the full InSpec diagnostics.
 
 - S3 verifies bucket settings, an encryption change from seeded SSE-KMS to
   SSE-S3, versioned uploads, presigned downloads, delete markers, and repeat
