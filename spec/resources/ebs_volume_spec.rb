@@ -100,4 +100,61 @@ describe 'aws_ebs_volume' do
     expect(client.api_requests.last[:params]).to include(tag_specifications: [{ resource_type: 'snapshot', tags: [{ key: 'Owner', value: 'storage' }] }])
     expect(requests).to eq(%i(describe_volumes create_snapshot))
   end
+
+  context 'when modifying an existing volume' do
+    before do
+      client.stub_responses(:describe_volumes, volumes: [{ volume_id: 'vol-example', size: 8, volume_type: 'gp3', iops: 3000, throughput: 125 }])
+    end
+
+    it 'sends only changed fields and skips an unchanged request' do
+      client.stub_responses(:describe_volumes_modifications, 'InvalidVolumeModification.NotFound')
+      client.stub_responses(:modify_volume, volume_modification: { modification_state: 'completed', target_size: 8, target_iops: 3500 })
+
+      converge_volume(:modify, volume_id: 'vol-example', size: 8, piops: 3500)
+
+      expect(client.api_requests.last[:params]).to eq(volume_id: 'vol-example', iops: 3500)
+      converge_volume(:modify, volume_id: 'vol-example', size: 8)
+      expect(requests.count(:modify_volume)).to eq(1)
+    end
+
+    it 'retains explicit IOPS when a volume type change would reset it' do
+      client.stub_responses(:modify_volume, volume_modification: { modification_state: 'completed', target_volume_type: 'io1', target_iops: 3000 })
+
+      converge_volume(:modify, volume_id: 'vol-example', volume_type: 'io1', piops: 3000)
+
+      expect(client.api_requests.last[:params]).to eq(volume_id: 'vol-example', volume_type: 'io1', iops: 3000)
+    end
+
+    it 'resumes and waits for a matching active modification without sending a write' do
+      client.stub_responses(:describe_volumes_modifications, [
+                              { volumes_modifications: [{ modification_state: 'modifying', target_size: 10 }] },
+                              { volumes_modifications: [{ modification_state: 'optimizing', target_size: 10 }] },
+                              { volumes_modifications: [{ modification_state: 'completed', target_size: 10 }] },
+                            ])
+
+      converge_volume(:modify, volume_id: 'vol-example', size: 10)
+
+      expect(requests.count(:describe_volumes_modifications)).to eq(3)
+      expect(requests).not_to include(:modify_volume)
+    end
+
+    it 'rejects shrinking or incompatible settings before writing' do
+      expect { converge_volume(:modify, volume_id: 'vol-example', size: 7) }.to raise_error(ArgumentError, /Cannot shrink/)
+      expect { converge_volume(:modify, volume_id: 'vol-example', volume_type: 'gp2', throughput: 150) }.to raise_error(ArgumentError, /throughput/)
+      expect(requests).not_to include(:modify_volume)
+    end
+
+    it 'rejects a different active request instead of racing it' do
+      client.stub_responses(:describe_volumes_modifications, volumes_modifications: [{ modification_state: 'optimizing', target_size: 12 }])
+
+      expect { converge_volume(:modify, volume_id: 'vol-example', size: 10) }.to raise_error(RuntimeError, /different modification/)
+      expect(requests).not_to include(:modify_volume)
+    end
+
+    it 'reports the service failure from a submitted modification' do
+      client.stub_responses(:modify_volume, volume_modification: { modification_state: 'failed', status_message: 'test failure' })
+
+      expect { converge_volume(:modify, volume_id: 'vol-example', size: 10) }.to raise_error(RuntimeError, /test failure/)
+    end
+  end
 end

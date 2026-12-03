@@ -47,6 +47,18 @@ if removing
   end
 end
 
+if ENV.fetch('COMPUTE_PHASE') == 'modify_ebs'
+  aws_ebs_volume 'modify fixture volume by ID' do
+    region aws_region
+    volume_id ENV.fetch('COMPUTE_SPARE_VOLUME')
+    size 2
+    piops 3500
+    throughput 150
+    timeout 90
+    action :modify
+  end
+end
+
 aws_elastic_ip ENV.fetch('COMPUTE_ADDRESS') do
   region aws_region
   timeout 15
@@ -91,7 +103,7 @@ aws_elastic_lb name do
   subnets [subnet]
   listeners [{ protocol: 'HTTP', load_balancer_port: 80, instance_protocol: 'HTTP', instance_port: 8080 }]
   case ENV.fetch('COMPUTE_PHASE')
-  when 'deregister'
+  when 'deregister', 'modify_ebs'
     action :deregister
   when 'remove'
     action :delete

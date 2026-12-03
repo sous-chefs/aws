@@ -446,6 +446,8 @@ The resource only handles manipulating the EBS volume, additional resources need
 - `snapshot` - create a snapshot of the volume.
 - `prune` - prune snapshots.
 
+Use `:modify` to [change an existing volume in place](documentation/aws_ebs_volume.md#modify-an-existing-volume).
+
 #### Properties
 
 - `aws_secret_access_key`, `aws_access_key` and optionally `aws_session_token` - required, unless using IAM roles for authentication.
@@ -453,8 +455,8 @@ The resource only handles manipulating the EBS volume, additional resources need
 - `snapshot_id` - snapshot to build EBS volume from.
 - `most_recent_snapshot` - use the most recent snapshot when creating a volume from an existing volume (defaults to false)
 - `availability_zone` - EC2 region, and is normally automatically detected.
-- `device` - local block device to attach the volume to, e.g. `/dev/sdi` but no default value, required.
-- `volume_id` - specify an ID to attach, cannot be used with action `:create` because AWS assigns new volume IDs
+- `device` - block device such as `/dev/sdi`. Required for attachment and device-based lookup.
+- `volume_id` - explicit ID for actions on an existing volume. AWS assigns the ID for `:create`.
 - `timeout` - connection timeout for EC2 API.
 - `snapshots_to_keep` - used with action `:prune` for number of snapshots to maintain.
 - `description` - used to set the description of an EBS snapshot
