@@ -25,6 +25,7 @@ property :policy, [Hash, String, Symbol], callbacks: {
 property :tags, Hash
 
 action :create do
+  tags = desired_tags
   attributes = desired_attributes
   url = queue_url
   if url
@@ -35,13 +36,13 @@ action :create do
         sqs.set_queue_attributes(queue_url: url, attributes: changes)
       end
     end
-    reconcile_tags(url) if new_resource.tags
+    reconcile_tags(url, tags) if tags
   else
     attributes['FifoQueue'] = 'true' if fifo_queue?
     converge_by("create SQS queue #{new_resource.queue_name}") do
       attributes.delete('Policy') if attributes['Policy'] == ''
       options = { queue_name: new_resource.queue_name, attributes: attributes }
-      options[:tags] = new_resource.tags.transform_keys(&:to_s) if new_resource.tags
+      options[:tags] = tags if tags
       sqs.create_queue(**options)
     end
   end
@@ -115,9 +116,19 @@ action_class do
     JSON.parse(current) == JSON.parse(desired)
   end
 
-  def reconcile_tags(url)
+  def desired_tags
+    return unless new_resource.tags
+
+    tags = new_resource.tags.transform_keys(&:to_s)
+    unless tags.length <= 50 && tags.all? { |key, value| (1..128).cover?(key.length) && value.is_a?(String) && value.length <= 256 }
+      raise ArgumentError, 'SQS queue tags require up to 50 nonempty keys and string values within the AWS length limits'
+    end
+
+    tags
+  end
+
+  def reconcile_tags(url, desired)
     current = sqs.list_queue_tags(queue_url: url).tags || {}
-    desired = new_resource.tags.transform_keys(&:to_s)
     removals = current.keys - desired.keys
     updates = desired.reject { |key, value| current[key] == value }
     unless removals.empty?

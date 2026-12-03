@@ -82,10 +82,15 @@ describe 'aws_sqs_queue' do
     converge_queue(policy: :none, tags: { 'Replacement' => 'tag' })
 
     expect(requests.last(4)).to eq([
-                                    [:set_queue_attributes, { queue_url: url, attributes: { 'Policy' => '' } }],
-                                    [:list_queue_tags, { queue_url: url }],
-                                    [:untag_queue, { queue_url: url, tag_keys: ['Previous'] }],
-                                    [:tag_queue, { queue_url: url, tags: { 'Replacement' => 'tag' } }],
-                                  ])
+                                     [:set_queue_attributes, { queue_url: url, attributes: { 'Policy' => '' } }],
+                                     [:list_queue_tags, { queue_url: url }],
+                                     [:untag_queue, { queue_url: url, tag_keys: ['Previous'] }],
+                                     [:tag_queue, { queue_url: url, tags: { 'Replacement' => 'tag' } }],
+                                   ])
+  end
+
+  it 'validates replacement tags before making any AWS calls' do
+    expect { converge_queue(tags: { 'Replacement' => 123 }, policy: :none) }.to raise_error(ArgumentError, /SQS queue tags/)
+    expect(requests).to be_empty
   end
 end
