@@ -2,6 +2,20 @@
 
 This file is used to list changes made in each version of the aws cookbook.
 
+## [10.2.0](https://github.com/sous-chefs/aws/compare/v10.1.0...v10.2.0) (2026-12-03)
+
+
+### Features
+
+* **s3:** manage bucket policy and encryption ([07355fb](https://github.com/sous-chefs/aws/commit/07355fbea5c13f1c350c5f22dbb9aacb777344b6))
+* **s3:** manage objects, prefixes and public access ([0a57e7a](https://github.com/sous-chefs/aws/commit/0a57e7a91091f75a3d8337a682c67863fef2dc2c))
+
+
+### Bug Fixes
+
+* **aws:** cover remaining resources with the emulator ([1d5b907](https://github.com/sous-chefs/aws/commit/1d5b9072278343cc749899c79f2779c4a55ff153))
+* **s3:** converge bucket versioning and file downloads ([8b1a7f0](https://github.com/sous-chefs/aws/commit/8b1a7f06f1732ec21f2ff592cd1b634c46bd0ff2))
+
 ## [10.1.0](https://github.com/sous-chefs/aws/compare/v10.0.0...v10.1.0) (2026-11-26)
 
 
