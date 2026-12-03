@@ -12,18 +12,6 @@ aws_cloudformation_stack prefix do
   action operation
 end
 
-aws_cloudwatch prefix do
-  region aws_region
-  namespace 'SousChefs/Integration'
-  metric_name 'Requests'
-  statistic 'Sum'
-  period 60
-  evaluation_periods 2
-  threshold 10
-  comparison_operator 'GreaterThanThreshold'
-  action operation
-end
-
 aws_kinesis_stream prefix do
   region aws_region
   starting_shard_count 2

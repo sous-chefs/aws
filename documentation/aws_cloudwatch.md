@@ -18,3 +18,5 @@ All resources support `region`, `aws_access_key`, `aws_secret_access_key`, `aws_
 ## Notes
 
 Use the resource name shown in this document as the public DSL entrypoint. For property details and examples, see the main README and the corresponding resource implementation in `resources/`.
+
+Set `datapoints_to_alarm` to require a specific number of breaching datapoints within `evaluation_periods`.

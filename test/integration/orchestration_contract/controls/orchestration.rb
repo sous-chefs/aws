@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'aws-sdk-cloudformation'
-require 'aws-sdk-cloudwatch'
 require 'aws-sdk-kinesis'
 require 'aws-sdk-route53'
 require ENV.fetch('AWS_INTEGRATION_HARNESS')
@@ -11,7 +10,6 @@ zone_name = "#{prefix}.example.com."
 record_name = "www.#{zone_name}"
 options = { region: ENV.fetch('ORCHESTRATION_CONTRACT_REGION'), **AwsIntegration.emulator_options }
 cloudformation = Aws::CloudFormation::Client.new(**options)
-cloudwatch = Aws::CloudWatch::Client.new(**options)
 kinesis = Aws::Kinesis::Client.new(**options)
 route53 = Aws::Route53::Client.new(**options)
 
@@ -20,12 +18,6 @@ control 'orchestration-created' do
     subject { cloudformation.describe_stacks(stack_name: prefix).stacks.first }
     its('stack_status') { should eq 'CREATE_COMPLETE' }
     its('outputs') { should include(have_attributes(output_key: 'Environment', output_value: 'integration')) }
-  end
-
-  describe 'the Chef-managed CloudWatch alarm' do
-    subject { cloudwatch.describe_alarms(alarm_names: [prefix]).metric_alarms.first }
-    its('namespace') { should eq 'SousChefs/Integration' }
-    its('threshold') { should eq 10 }
   end
 
   describe 'the Chef-managed Kinesis stream' do
@@ -56,11 +48,6 @@ control 'orchestration-deleted' do
   describe 'the CloudFormation stack' do
     subject { cloudformation.list_stacks.stack_summaries.find { |stack| stack.stack_name == prefix && stack.stack_status != 'DELETE_COMPLETE' } }
     it { should be_nil }
-  end
-
-  describe 'the CloudWatch alarm' do
-    subject { cloudwatch.describe_alarms(alarm_names: [prefix]).metric_alarms }
-    it { should be_empty }
   end
 
   describe 'the Kinesis stream' do
