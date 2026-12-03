@@ -6,8 +6,8 @@
     }
   },
   "Resources": {
-    "Queue": {
-      "Type": "AWS::SQS::Queue"
+    "DummyResource": {
+      "Type": "AWS::CloudFormation::WaitConditionHandle"
     }
   },
   "Outputs": {

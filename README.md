@@ -229,7 +229,8 @@ sts = ::Aws::AssumeRoleCredentials.new(
 
 aws_cloudformation_stack 'kitchen-test-stack' do
   action :create
-  template_source 'kitchen-test-stack.tpl'
+  template_source 'cloudformation-test-stack.json'
+  parameters [{ parameter_key: 'Environment', parameter_value: 'integration' }]
   aws_access_key sts.access_key_id
   aws_secret_access_key sts.secret_access_key
   aws_session_token sts.session_token
@@ -249,7 +250,8 @@ echo '{ "aws": { "mfa_code": "123456" } }' > mfa.json && chef-client -z -o 'reci
 ```ruby
 aws_cloudformation_stack 'kitchen-test-stack' do
   action :create
-  template_source 'kitchen-test-stack.tpl'
+  template_source 'cloudformation-test-stack.json'
+  parameters [{ parameter_key: 'Environment', parameter_value: 'integration' }]
   region 'us-east-1'
 end
 ```
