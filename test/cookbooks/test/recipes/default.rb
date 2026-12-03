@@ -45,3 +45,5 @@ file marker_path do
   content 'default suite converged'
   mode '0644'
 end
+
+include_recipe 'test::s3_directory'
