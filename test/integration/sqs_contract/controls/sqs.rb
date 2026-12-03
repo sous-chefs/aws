@@ -11,13 +11,12 @@ control 'sqs-lifecycle' do
   [prefix, "#{prefix}.fifo"].each do |name|
     if phase == 'delete'
       describe name do
-        it 'is absent' do
-          expect do
-            sqs.get_queue_url(queue_name: name)
-          rescue Aws::SQS::Errors::QueueDoesNotExist, Aws::SQS::Errors::NonExistentQueue
-            nil
-          end.to be_nil
+        subject do
+          sqs.get_queue_url(queue_name: name)
+        rescue Aws::SQS::Errors::QueueDoesNotExist, Aws::SQS::Errors::NonExistentQueue
+          nil
         end
+        it { should be_nil }
       end
     else
       queue_url = sqs.get_queue_url(queue_name: name).queue_url
