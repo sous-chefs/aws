@@ -13,7 +13,7 @@ the legacy EC2 Kitchen suites remain supported independently of host agents.
   without `-s` does not stop/start the service, but deletes the canonical input
   JSON. Keep the cookbook's input at a separate path.
 * SSM Snap and DEB installations must never coexist. Reject Snap before mutation.
-* No test may enrol an SSM managed node or send metrics to a real AWS account.
+* No test may enrol an SSM managed node. Only the explicitly opted-in CloudWatch acceptance test may publish metrics to its verified test account.
 * The SSM download bucket can lag GitHub releases. CloudWatch download paths use
   the full `CWAGENT_VERSION`, including the build suffix, not the Git tag.
 * `onPremise` CloudWatch translation requires the configured local credential
