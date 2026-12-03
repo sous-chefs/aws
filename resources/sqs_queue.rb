@@ -120,17 +120,27 @@ action_class do
     return unless new_resource.tags
 
     tags = new_resource.tags.transform_keys(&:to_s)
-    unless tags.length <= 50 && tags.all? { |key, value| (1..128).cover?(key.length) && value.is_a?(String) && value.length <= 256 }
-      raise ArgumentError, 'SQS queue tags require up to 50 nonempty keys and string values within the AWS length limits'
+    unless tags.all? { |key, value| !key.empty? && valid_tag_text?(key, 128) && valid_tag_text?(value, 256) }
+      raise ArgumentError, 'SQS queue tags require valid keys and string values without the reserved aws: prefix'
     end
 
     tags
   end
 
+  def valid_tag_text?(text, maximum_length)
+    text.is_a?(String) && text.length <= maximum_length && !reserved_tag_text?(text) &&
+      text.match?(%r{\A[\p{Alnum}\p{Space}_.:/=+@-]*\z})
+  end
+
+  def reserved_tag_text?(text)
+    text.to_s.downcase.start_with?('aws:')
+  end
+
   def reconcile_tags(url, desired)
     current = sqs.list_queue_tags(queue_url: url).tags || {}
-    removals = current.keys - desired.keys
-    updates = desired.reject { |key, value| current[key] == value }
+    protected_tags = current.select { |key, value| reserved_tag_text?(key) || reserved_tag_text?(value) }
+    removals = current.keys - desired.keys - protected_tags.keys
+    updates = desired.reject { |key, value| current[key] == value || protected_tags.key?(key) }
     unless removals.empty?
       converge_by("remove tags from SQS queue #{new_resource.queue_name}") do
         sqs.untag_queue(queue_url: url, tag_keys: removals)

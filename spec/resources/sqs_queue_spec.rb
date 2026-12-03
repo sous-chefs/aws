@@ -77,7 +77,7 @@ describe 'aws_sqs_queue' do
   it 'clears the policy and removes obsolete tags before writing replacements' do
     client.stub_responses(:get_queue_url, queue_url: url)
     client.stub_responses(:get_queue_attributes, attributes: { 'Policy' => '{"Statement":[]}' })
-    client.stub_responses(:list_queue_tags, tags: { 'Previous' => 'tag' })
+    client.stub_responses(:list_queue_tags, tags: { 'Previous' => 'tag', 'aws:managed' => 'system' })
 
     converge_queue(policy: :none, tags: { 'Replacement' => 'tag' })
 
@@ -90,7 +90,9 @@ describe 'aws_sqs_queue' do
   end
 
   it 'validates replacement tags before making any AWS calls' do
-    expect { converge_queue(tags: { 'Replacement' => 123 }, policy: :none) }.to raise_error(ArgumentError, /SQS queue tags/)
+    [{ 'Replacement' => 123 }, { 'aws:replacement' => 'tag' }, { 'Replacement' => 'aws:tag' }].each do |tags|
+      expect { converge_queue(tags: tags, policy: :none) }.to raise_error(ArgumentError, /SQS queue tags/)
+    end
     expect(requests).to be_empty
   end
 end
