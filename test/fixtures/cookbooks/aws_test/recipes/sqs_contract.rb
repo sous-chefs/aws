@@ -19,14 +19,14 @@ account = Aws::STS::Client.new(region: 'us-west-2').get_caller_identity.account
     end
     if %w(create update).include?(phase)
       policy({
-        Version: '2012-10-17',
-        Statement: [{
-          Effect: 'Allow',
-          Principal: { AWS: "arn:aws:iam::#{account}:root" },
-          Action: phase == 'create' ? 'sqs:SendMessage' : 'sqs:GetQueueAttributes',
-          Resource: "arn:aws:sqs:us-west-2:#{account}:#{name}",
-        }],
-      })
+               Version: '2012-10-17',
+               Statement: [{
+                 Effect: 'Allow',
+                 Principal: { AWS: "arn:aws:iam::#{account}:root" },
+                 Action: phase == 'create' ? 'sqs:SendMessage' : 'sqs:GetQueueAttributes',
+                 Resource: "arn:aws:sqs:us-west-2:#{account}:#{name}",
+               }],
+             })
       tags(phase == 'create' ? { 'Suite' => 'sqs', 'Initial' => 'yes' } : { 'Suite' => 'updated' })
     elsif phase == 'reset'
       policy :none
