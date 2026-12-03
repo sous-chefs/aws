@@ -77,6 +77,7 @@ action_class do
   end
 
   def create_elb
+    scheme = Array(new_resource.scheme).first
     options = {
       listeners: new_resource.listeners,
       load_balancer_name: new_resource.name,
@@ -84,7 +85,7 @@ action_class do
       subnets: new_resource.subnets,
       tags: new_resource.tags,
       availability_zones: new_resource.availability_zones,
-      scheme: Array(new_resource.scheme).first,
+      scheme: scheme == 'internet-facing' ? nil : scheme,
     }
     elb.create_load_balancer(options.compact)
   end

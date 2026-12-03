@@ -536,7 +536,7 @@ end
 - `subnets`, Array. The subnets the ELB will listen in. Only needed when creating ELBs and when using VPCs.
 - `availability_zones`: Array. The availability zones the ELB will listen in. Only needed when creating ELBs and when using classic networking.
 - `tags`: Array.
-- `scheme`: String. Use `internal` or `internet-facing`. Existing single-element arrays are accepted.
+- `scheme`: String. Use `internal` for a private load balancer. Omission or `internet-facing` uses the AWS default. Existing single-element arrays are accepted.
 - `target_instance_id`: Optional EC2 instance ID for registration and deregistration. Defaults to the current node.
 
 #### Examples
