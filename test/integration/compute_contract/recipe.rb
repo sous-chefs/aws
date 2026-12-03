@@ -81,7 +81,14 @@ aws_elastic_lb name do
   target_instance_id instance
   subnets [subnet]
   listeners [{ protocol: 'HTTP', load_balancer_port: 80, instance_protocol: 'HTTP', instance_port: 8080 }]
-  action(removing ? [:deregister, :delete] : [:create, :register])
+  case ENV.fetch('COMPUTE_PHASE')
+  when 'deregister'
+    action :deregister
+  when 'remove'
+    action :delete
+  else
+    action [:create, :register]
+  end
 end
 
 aws_autoscaling name do

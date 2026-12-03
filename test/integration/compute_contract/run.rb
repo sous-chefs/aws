@@ -112,6 +112,9 @@ begin
     harness.converge(env.merge('COMPUTE_PHASE' => 'configure'))
     harness.verify('compute-configured', env)
     harness.converge(env.merge('COMPUTE_PHASE' => 'configure'), unchanged: true)
+    harness.converge(env.merge('COMPUTE_PHASE' => 'deregister'))
+    harness.verify('compute-classic-deregistered', env)
+    harness.converge(env.merge('COMPUTE_PHASE' => 'deregister'), unchanged: true)
     harness.converge(env.merge('COMPUTE_PHASE' => 'remove'))
     harness.verify('compute-removed', env)
   end

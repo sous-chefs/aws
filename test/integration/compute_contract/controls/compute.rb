@@ -80,6 +80,13 @@ control 'compute-configured' do
   end
 end
 
+control 'compute-classic-deregistered' do
+  describe 'Classic Load Balancer without registered instances' do
+    subject { load_balancers.call.first }
+    its('instances') { should be_empty }
+  end
+end
+
 control 'compute-removed' do
   title 'Chef removes compute attachments and disables instance settings'
 
