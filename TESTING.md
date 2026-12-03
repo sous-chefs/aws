@@ -161,3 +161,18 @@ the alarm to enter `ALARM`, and deletes the test resources on exit.
 AWS_CLOUDWATCH_TEST_LIVE=1 AWS_CLOUDWATCH_TEST_ACCOUNT=123456789012 \
   chef exec ruby test/integration/cloudwatch_contract/live.rb
 ```
+
+### Opt-in live SQS legacy SDK acceptance
+
+The SQS emulator suite exercises tagging with Workstation's current JSON
+protocol SDK. The pinned emulator rejects legacy Query protocol tag updates.
+To check the cookbook's pinned SDK against AWS, install the SQS and core gems
+declared in the cookbook metadata into an isolated Ruby environment and run:
+
+```bash
+AWS_SQS_TEST_LIVE=1 AWS_SQS_TEST_ACCOUNT=123456789012 \
+  ruby test/integration/sqs_contract/live_legacy_tags.rb
+```
+
+The script checks the caller's account, uses `us-west-2`, and deletes its
+temporary queue after checking tag creation, removal, and updates.
