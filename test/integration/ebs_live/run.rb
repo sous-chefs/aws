@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'English'
 require 'aws-sdk-ec2'
 require 'aws-sdk-sts'
 require 'securerandom'
@@ -36,11 +37,28 @@ begin
     end
   end
 ensure
-  ec2.describe_volumes(filters: filters).volumes.each do |volume|
-    if volume.attachments.any? { |item| item.instance_id == instance_id && item.device == device }
-      ec2.detach_volume(volume_id: volume.volume_id, instance_id: instance_id, device: device)
-      ec2.wait_until(:volume_available, volume_ids: [volume.volume_id])
+  test_failure = $ERROR_INFO
+  begin
+    volumes = ec2.describe_volumes(filters: filters).volumes
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 60
+    while test_failure && volumes.empty? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+      sleep 3
+      volumes = ec2.describe_volumes(filters: filters).volumes
     end
-    ec2.delete_volume(volume_id: volume.volume_id)
+    warn "Verify that no EBS test volume remains with tag sous-chefs:ebs-test=#{name}" if test_failure && volumes.empty?
+    volumes.each do |volume|
+      next if %w(deleting deleted).include?(volume.state)
+
+      if volume.attachments.any? { |item| item.instance_id == instance_id && item.device == device && item.state != 'detaching' }
+        ec2.detach_volume(volume_id: volume.volume_id, instance_id: instance_id, device: device)
+      end
+      ec2.wait_until(:volume_available, volume_ids: [volume.volume_id])
+      ec2.delete_volume(volume_id: volume.volume_id)
+    rescue Aws::EC2::Errors::InvalidVolumeNotFound
+      nil
+    end
+  rescue StandardError => cleanup_error
+    warn "EBS cleanup failed for tag sous-chefs:ebs-test=#{name}: #{cleanup_error.message}"
+    raise unless test_failure
   end
 end
