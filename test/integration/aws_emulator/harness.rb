@@ -74,12 +74,14 @@ module AwsIntegration
     def prepare_chef(chef_config)
       repository = File.expand_path('../../..', __dir__)
       cookbooks = File.join(@workspace, 'cookbooks')
-      fixtures = File.join(repository, 'test', 'fixtures', 'cookbooks')
+      fixture = File.join(repository, 'test', 'fixtures', 'cookbooks', 'aws_test')
       FileUtils.mkdir_p(cookbooks)
       File.symlink(repository, File.join(cookbooks, 'aws'))
+      File.symlink(fixture, File.join(cookbooks, 'aws_test'))
       @config = File.join(@workspace, 'client.rb')
       config = <<~CHEF
-        cookbook_path [#{cookbooks.inspect}, #{fixtures.inspect}]
+        chef_repo_path #{@workspace.inspect}
+        cookbook_path [#{cookbooks.inspect}]
         skip_gem_metadata_installation true
         file_cache_path #{File.join(@workspace, 'cache').inspect}
         file_backup_path #{File.join(@workspace, 'backup').inspect}
