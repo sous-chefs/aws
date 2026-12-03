@@ -2,19 +2,35 @@
 
 prefix = ENV.fetch('SQS_CONTRACT_PREFIX')
 phase = ENV.fetch('SQS_CONTRACT_PHASE')
+account = Aws::STS::Client.new(region: 'us-west-2').get_caller_identity.account
 
 [prefix, "#{prefix}.fifo"].each do |name|
   aws_sqs_queue name do
     region 'us-west-2'
-    visibility_timeout phase == 'create' ? 45 : 90 unless phase == 'preserve'
+    visibility_timeout phase == 'create' ? 45 : 90 if %w(create update).include?(phase)
     delay_seconds 1 if phase == 'create'
     message_retention_period 86_400 if phase == 'create'
     maximum_message_size 32_768 if phase == 'create'
     receive_message_wait_time_seconds 5 if phase == 'create'
-    if name.end_with?('.fifo') && phase != 'preserve'
+    if name.end_with?('.fifo') && %w(create update).include?(phase)
       content_based_deduplication phase == 'create'
       deduplication_scope phase == 'create' ? 'queue' : 'messageGroup'
       fifo_throughput_limit phase == 'create' ? 'perQueue' : 'perMessageGroupId'
+    end
+    if %w(create update).include?(phase)
+      policy({
+        Version: '2012-10-17',
+        Statement: [{
+          Effect: 'Allow',
+          Principal: { AWS: "arn:aws:iam::#{account}:root" },
+          Action: phase == 'create' ? 'sqs:SendMessage' : 'sqs:GetQueueAttributes',
+          Resource: "arn:aws:sqs:us-west-2:#{account}:#{name}",
+        }],
+      })
+      tags(phase == 'create' ? { 'Suite' => 'sqs', 'Initial' => 'yes' } : { 'Suite' => 'updated' })
+    elsif phase == 'reset'
+      policy :none
+      tags({})
     end
     action(phase == 'delete' ? :delete : :create)
   end

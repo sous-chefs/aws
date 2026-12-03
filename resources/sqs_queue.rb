@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'json'
+
 provides :aws_sqs_queue
 unified_mode true
 
@@ -17,21 +19,30 @@ property :content_based_deduplication, [true, false]
 property :deduplication_scope, String, equal_to: %w(queue messageGroup)
 property :fifo_throughput_limit, String, equal_to: %w(perQueue perMessageGroupId)
 
+property :policy, [Hash, String, Symbol], callbacks: {
+  'must be a policy hash, JSON string, or :none' => ->(value) { !value.is_a?(Symbol) || value == :none },
+}
+property :tags, Hash
+
 action :create do
   attributes = desired_attributes
   url = queue_url
   if url
     current = sqs.get_queue_attributes(queue_url: url, attribute_names: ['All']).attributes
-    changes = attributes.reject { |name, value| current[name] == value }
+    changes = attributes.reject { |name, value| attribute_matches?(name, current[name], value) }
     unless changes.empty?
       converge_by("update SQS queue #{new_resource.queue_name}") do
         sqs.set_queue_attributes(queue_url: url, attributes: changes)
       end
     end
+    reconcile_tags(url) if new_resource.tags
   else
     attributes['FifoQueue'] = 'true' if fifo_queue?
     converge_by("create SQS queue #{new_resource.queue_name}") do
-      sqs.create_queue(queue_name: new_resource.queue_name, attributes: attributes)
+      attributes.delete('Policy') if attributes['Policy'] == ''
+      options = { queue_name: new_resource.queue_name, attributes: attributes }
+      options[:tags] = new_resource.tags.transform_keys(&:to_s) if new_resource.tags
+      sqs.create_queue(**options)
     end
   end
 end
@@ -73,12 +84,51 @@ action_class do
     }.compact
     raise ArgumentError, 'FIFO queue settings require a queue name ending in .fifo' if !fifo_queue? && !fifo.empty?
 
-    {
+    attributes = {
       'VisibilityTimeout' => new_resource.visibility_timeout,
       'DelaySeconds' => new_resource.delay_seconds,
       'MessageRetentionPeriod' => new_resource.message_retention_period,
       'MaximumMessageSize' => new_resource.maximum_message_size,
       'ReceiveMessageWaitTimeSeconds' => new_resource.receive_message_wait_time_seconds,
     }.compact.merge(fifo).transform_values(&:to_s)
+    attributes['Policy'] = policy_value if new_resource.policy
+    attributes
+  end
+
+  def policy_value
+    return '' if new_resource.policy == :none
+
+    policy = new_resource.policy
+    policy = JSON.parse(policy) if policy.is_a?(String)
+    raise ArgumentError, 'SQS queue policy must be a JSON object' unless policy.is_a?(Hash)
+
+    JSON.generate(policy)
+  rescue JSON::ParserError
+    raise ArgumentError, 'SQS queue policy must be valid JSON'
+  end
+
+  def attribute_matches?(name, current, desired)
+    return current == desired unless name == 'Policy'
+    return current.to_s.empty? if desired.empty?
+    return false if current.to_s.empty?
+
+    JSON.parse(current) == JSON.parse(desired)
+  end
+
+  def reconcile_tags(url)
+    current = sqs.list_queue_tags(queue_url: url).tags || {}
+    desired = new_resource.tags.transform_keys(&:to_s)
+    removals = current.keys - desired.keys
+    updates = desired.reject { |key, value| current[key] == value }
+    unless removals.empty?
+      converge_by("remove tags from SQS queue #{new_resource.queue_name}") do
+        sqs.untag_queue(queue_url: url, tag_keys: removals)
+      end
+    end
+    unless updates.empty?
+      converge_by("set tags on SQS queue #{new_resource.queue_name}") do
+        sqs.tag_queue(queue_url: url, tags: updates)
+      end
+    end
   end
 end
