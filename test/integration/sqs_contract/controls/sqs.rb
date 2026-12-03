@@ -32,7 +32,7 @@ control 'sqs-lifecycle' do
           its(['FifoQueue']) { should eq 'true' }
           its(['ContentBasedDeduplication']) { should eq(phase == 'create' ? 'true' : 'false') }
           its(['DeduplicationScope']) { should eq(phase == 'create' ? 'queue' : 'messageGroup') }
-          its(['FifoThroughputLimit']) { should eq(phase == 'create' ? 'perQueue' : 'perMessageGroup') }
+          its(['FifoThroughputLimit']) { should eq(phase == 'create' ? 'perQueue' : 'perMessageGroupId') }
         end
       end
     end
