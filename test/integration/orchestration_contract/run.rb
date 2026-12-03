@@ -16,7 +16,6 @@ env = {
 }
 services = {
   'cloudformation' => :cloudformation,
-  'cloudwatch' => :cloudwatch,
   'kinesis' => :kinesis,
   'route53' => :route53,
 }

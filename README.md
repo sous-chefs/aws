@@ -314,10 +314,10 @@ Use this resource to manage CloudWatch alarms.
 - `aws_secret_access_key`, `aws_access_key` and optionally `aws_session_token` - required, unless using IAM roles for authentication.
 - `alarm_name` - the alarm name. If none is given on assignment, will take the resource name.
 - `alarm_description` - the description of alarm. Can be blank also.
-- `actions_enabled` - true for enable action on OK, ALARM or Insufficient data. if true, any of ok_actions, alarm_actions or insufficient_data_actions must be specified.
-- `ok_actions` - array of action if alarm state is OK. If specified actions_enabled must be true.
-- `alarm_actions` - array of action if alarm state is ALARM. If specified actions_enabled must be true.
-- `insufficient_data_actions` - array of action if alarm state is INSUFFICIENT_DATA. If specified actions_enabled must be true.
+- `actions_enabled` - whether CloudWatch runs the configured actions. Omit it to preserve the current setting.
+- `ok_actions` - action ARNs for the OK state.
+- `alarm_actions` - action ARNs for the ALARM state.
+- `insufficient_data_actions` - action ARNs for the INSUFFICIENT_DATA state.
 - `metric_name` - CloudWatch metric name of the alarm. eg - CPUUtilization.Required parameter.
 - `namespace` - namespace of the alarm. eg - AWS/EC2, required parameter.
 - `statistic` - statistic of the alarm. Value must be in any of SampleCount, Average, Sum, Minimum or Maximum. Required parameter.
@@ -326,6 +326,8 @@ Use this resource to manage CloudWatch alarms.
 - `period` - in seconds, over which the specified statistic is applied. Integer type and required parameter.
 - `unit` - unit of measure for the statistic. Required parameter.
 - `evaluation_periods` - number of periods over which data is compared to the specified threshold. Required parameter.
+- `datapoints_to_alarm` - number of breaching datapoints required within the evaluation periods.
+- `treat_missing_data` - how CloudWatch treats missing datapoints. Defaults to `missing`.
 - `threshold` - value against which the specified statistic is compared. Can be float or integer type. Required parameter.
 - `comparison_operator` - arithmetic operation to use when comparing the specified statistic and threshold. The specified statistic value is used as the first operand.
 
