@@ -15,9 +15,15 @@ concurrency:
 
 jobs:
   aws-emulator:
-    name: AWS Emulator
+    name: AWS Emulator (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [s3, dynamodb]
+    env:
+      EMULATOR_SUITE: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v7
       - uses: sous-chefs/.github/.github/actions/install-workstation@main
@@ -27,8 +33,8 @@ jobs:
           curl -fsSL -o "$package" https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator_1.0.1020-1_amd64.deb
           echo "e37c0757bd9514b6d3fd0f58ec2fd6be500cb59b6dde95e2d803b315590ab5e9  $package" | sha256sum -c -
           sudo apt-get install -y "$package"
-      - name: Run S3 integration tests
-        run: bash test/integration/s3_contract/emulator.sh
+      - name: Run integration tests
+        run: bash test/integration/aws_emulator/run.sh "$EMULATOR_SUITE"
 
   lint-unit:
     permissions:

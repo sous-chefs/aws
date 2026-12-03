@@ -14,25 +14,38 @@ CI runs the `default` suite on every platform in `kitchen.dokken.yml`. The comma
 
 The `default` suite uses SDK stub responses and does not require live AWS credentials.
 
-## S3 contract tests
+## AWS Emulator integration tests
 
-The **AWS Emulator** CI job starts a pinned emulator with generated credentials
-and verifies the cookbook over HTTPS. It checks bucket settings, versioned
-uploads, a presigned download of an older version, delete markers, and repeat
-convergence. A repeated file converge fails if Chef attempts another presigned
-object GET. The suite uses the S3 SDK installed with Chef Workstation.
+The **AWS Emulator** CI jobs start the same pinned emulator with generated
+credentials. Each suite uses the shared Chef runner and an InSpec profile to
+verify service state over HTTPS with Workstation's bundled SDKs.
+
+- S3 verifies bucket settings, an encryption change from seeded SSE-KMS to
+  SSE-S3, versioned uploads, presigned downloads, delete markers, and repeat
+  convergence without another presigned GET.
+- DynamoDB verifies table creation, the partition key and capacity, then
+  confirms that a second Chef converge makes no changes.
+
+Each suite deletes its test resources, including when it uses an emulator that
+stays running between tests.
 
 With AWS Emulator, Chef Workstation, `jq`, and `curl` installed on Linux, run:
 
 ```sh
-bash test/integration/s3_contract/emulator.sh
+bash test/integration/aws_emulator/run.sh s3
+bash test/integration/aws_emulator/run.sh dynamodb
 ```
 
 For a running emulator in Docker, publish its HTTPS port only on loopback and
 copy the generated CA and credentials file from the container. Set
-`S3_EMULATOR_ENDPOINT`, `S3_EMULATOR_CA`, and `S3_EMULATOR_CREDENTIALS` to the
+`AWS_EMULATOR_ENDPOINT`, `AWS_EMULATOR_CA`, and `AWS_EMULATOR_CREDENTIALS` to the
 loopback HTTPS URL and local file paths, then run
-`chef exec ruby test/integration/s3_contract/run.rb emulator`.
+`chef exec ruby test/integration/s3_contract/run.rb emulator` or
+`chef exec ruby test/integration/dynamodb_contract/run.rb emulator`.
+
+To add a service, give it a fixture recipe and an InSpec profile with its
+state assertions. Use the shared harness to converge the recipe and run the
+profile, then register the suite in the launcher and CI matrix.
 
 ### Opt-in live S3 acceptance
 

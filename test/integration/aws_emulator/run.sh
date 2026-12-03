@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+case "${1:-}" in
+  s3) suite=s3_contract ;;
+  dynamodb) suite=dynamodb_contract ;;
+  *) echo "Usage: $0 s3|dynamodb" >&2; exit 2 ;;
+esac
+
 workspace=$(mktemp -d)
 aws-emulator --port 0 --telemetry off --idle-timeout 180 > "${workspace}/emulator.log" 2>&1 &
 emulator_pid=$!
@@ -25,9 +31,9 @@ if [[ -z "$info" ]]; then
   exit 1
 fi
 
-S3_EMULATOR_ENDPOINT=$(jq -er .endpoint_url <<< "$info")
-S3_EMULATOR_CA=$(jq -er .ca_file <<< "$info")
-S3_EMULATOR_CREDENTIALS="$(dirname "$S3_EMULATOR_CA")/emulator_credentials"
-export S3_EMULATOR_ENDPOINT S3_EMULATOR_CA S3_EMULATOR_CREDENTIALS
-curl --fail --silent --show-error --cacert "$S3_EMULATOR_CA" "${S3_EMULATOR_ENDPOINT}/__admin/health" >/dev/null
-chef exec ruby test/integration/s3_contract/run.rb emulator
+AWS_EMULATOR_ENDPOINT=$(jq -er .endpoint_url <<< "$info")
+AWS_EMULATOR_CA=$(jq -er .ca_file <<< "$info")
+AWS_EMULATOR_CREDENTIALS="$(dirname "$AWS_EMULATOR_CA")/emulator_credentials"
+export AWS_EMULATOR_ENDPOINT AWS_EMULATOR_CA AWS_EMULATOR_CREDENTIALS
+curl --fail --silent --show-error --cacert "$AWS_EMULATOR_CA" "${AWS_EMULATOR_ENDPOINT}/__admin/health" >/dev/null
+chef exec ruby "test/integration/${suite}/run.rb" emulator

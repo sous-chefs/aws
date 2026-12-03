@@ -17,12 +17,13 @@ policy = {
 }
 
 case ENV.fetch('S3_CONTRACT_PHASE')
-when 'setup'
+when 'bucket'
   aws_s3_bucket bucket_name do
     region aws_region
     versioning true
   end
 
+when 'setup'
   aws_s3_public_access_block bucket_name do
     region aws_region
   end
