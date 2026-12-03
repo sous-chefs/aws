@@ -106,9 +106,9 @@ action :delete do
 
     converge_by("delete volume with id: #{vol.volume_id}") do
       delete_volume(vol.volume_id, new_resource.timeout)
-      forget_volume_id
+      forget_volume_id if remembered_volume_id == vol.volume_id
     end
-  elsif remembered_volume_id && !new_resource.volume_id
+  elsif remembered_volume_id && (!new_resource.volume_id || remembered_volume_id == new_resource.volume_id)
     forget_volume_id
   end
 end
