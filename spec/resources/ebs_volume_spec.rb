@@ -15,8 +15,9 @@ describe 'aws_ebs_volume' do
     allow(Aws::EC2::Client).to receive(:new).and_return(stubbed_client)
   end
 
-  def converge_volume(operation, **properties)
+  def converge_volume(operation, ec2_instance: nil, **properties)
     chef_runner_instance.converge_block do
+      node.override['ec2'] = { 'instance_id' => ec2_instance } if ec2_instance
       aws_ebs_volume 'example-volume' do
         region 'us-west-2'
         properties.each { |property, value| public_send(property, value) }
@@ -46,6 +47,36 @@ describe 'aws_ebs_volume' do
     client.stub_responses(:describe_volumes, 'UnauthorizedOperation')
 
     expect { converge_volume(:delete, volume_id: 'vol-example') }.to raise_error(Aws::EC2::Errors::UnauthorizedOperation)
+    expect(requests).to eq([:describe_volumes])
+  end
+
+  it 'remembers an existing attachment without attaching it again' do
+    client.stub_responses(:describe_volumes, volumes: [{
+                            volume_id: 'vol-example', state: 'in-use',
+                            attachments: [{ instance_id: 'i-example', device: '/dev/sdf', state: 'attached' }]
+                          }])
+
+    run = converge_volume(:attach, ec2_instance: 'i-example', volume_id: 'vol-example', device: '/dev/sdf')
+
+    expect(run.node.run_state.dig('aws_cookbook', 'ebs_volume_ids', 'example-volume')).to eq('vol-example')
+    expect(requests).to eq([:describe_volumes])
+  end
+
+  it 'uses existing attachment state to reconcile deletion on termination' do
+    attachment = { instance_id: 'i-example', device: '/dev/sdf', state: 'attached', delete_on_termination: false }
+    volume = { volume_id: 'vol-example', state: 'in-use', attachments: [attachment] }
+    client.stub_responses(:describe_volumes, volumes: [volume])
+
+    converge_volume(:attach, ec2_instance: 'i-example', volume_id: 'vol-example', device: '/dev/sdf', delete_on_termination: true)
+
+    expect(requests).to eq(%i(describe_volumes modify_instance_attribute))
+  end
+
+  it 'skips detaching an available volume without instance metadata' do
+    client.stub_responses(:describe_volumes, volumes: [{ volume_id: 'vol-example', state: 'available', attachments: [] }])
+
+    converge_volume(:detach, volume_id: 'vol-example')
+
     expect(requests).to eq([:describe_volumes])
   end
 end
