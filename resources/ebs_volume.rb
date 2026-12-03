@@ -25,7 +25,7 @@ property :tags,                  Hash, default: {}
 include AwsCookbook::Ec2 # needed for aws_region helper
 
 action :create do
-  raise 'Cannot create a volume with a specific volume_id as AWS chooses volume ids. The volume_id property can only be used with the :attach action.' if new_resource.volume_id
+  raise 'Cannot create a volume with a specific volume_id as AWS chooses volume ids. Use volume_id with actions that operate on an existing volume.' if new_resource.volume_id
 
   nvid = remembered_volume_id
   if nvid
@@ -68,6 +68,8 @@ action :create do
 end
 
 action :attach do
+  raise 'The device property is required for attachment' unless new_resource.device
+
   # determine_volume returns a Hash, not a Mash, and the keys are
   # symbols, not strings.
   vol = determine_volume
@@ -98,9 +100,15 @@ action :detach do
 end
 
 action :delete do
-  vol = determine_volume
-  converge_by("delete volume with id: #{vol[:volume_id]}") do
-    delete_volume(vol[:volume_id], new_resource.timeout)
+  vol = determine_volume(allow_absent: true)
+  if vol && !%w(deleting deleted).include?(vol.state)
+    raise "Cannot delete attached volume #{vol.volume_id}" unless vol.attachments.empty?
+
+    converge_by("delete volume with id: #{vol.volume_id}") do
+      delete_volume(vol.volume_id, new_resource.timeout)
+      forget_volume_id if remembered_volume_id == vol.volume_id
+    end
+  elsif remembered_volume_id && (!new_resource.volume_id || remembered_volume_id == new_resource.volume_id)
     forget_volume_id
   end
 end
@@ -161,23 +169,26 @@ action_class do
 
   # Pulls the volume id from the volume_id attribute, current run state, or the
   # currently attached device and verifies that the volume actually exists.
-  def determine_volume
-    raise "Cannot proceed unless the 'device' property is defined in the ebs_volume resource!" unless new_resource.device
+  def determine_volume(allow_absent: false)
+    vol_id = new_resource.volume_id || remembered_volume_id
+    attached = currently_attached_volume(instance_id, new_resource.device) if !vol_id && new_resource.device
+    vol_id ||= attached&.volume_id
+    unless vol_id
+      return if allow_absent && new_resource.device
 
-    vol = currently_attached_volume(instance_id, new_resource.device)
-    vol_id = new_resource.volume_id || remembered_volume_id || (vol ? vol[:volume_id] : nil)
-    raise 'volume_id attribute not set, no volume was remembered for this Chef run, and no volume is attached at the configured device' unless vol_id
+      raise 'Specify volume_id, use a remembered volume, or specify an attached device'
+    end
 
-    # check that volume exists
-    vol = volume_by_id(vol_id)
-    raise "No volume with id #{vol_id} exists" unless vol
+    volume = attached || volume_by_id(vol_id)
+    raise "No volume with id #{vol_id} exists" unless volume || allow_absent
 
-    vol
+    volume
   end
 
-  # Retrieves information for a volume
   def volume_by_id(volume_id)
     ec2.describe_volumes(volume_ids: [volume_id]).volumes.first
+  rescue Aws::EC2::Errors::InvalidVolumeNotFound
+    nil
   end
 
   # Returns the volume that's attached to the instance at the given device or nil if none matches
@@ -336,27 +347,19 @@ action_class do
 
   # Deletes the volume and blocks until done (or times out)
   def delete_volume(volume_id, timeout)
-    vol = volume_by_id(volume_id)
-    raise "Cannot delete volume #{volume_id} as it is currently attached to #{vol[:attachments].size} node(s)" unless vol[:attachments].empty?
-
-    Chef::Log.debug("Deleting #{volume_id}")
     ec2.delete_volume(volume_id: volume_id)
+    Timeout.timeout(timeout) do
+      loop do
+        vol = volume_by_id(volume_id)
+        break if vol.nil? || %w(deleting deleted).include?(vol.state)
 
-    # block until deleted
-    begin
-      Timeout.timeout(timeout) do
-        loop do
-          vol = volume_by_id(volume_id)
-          if vol[:state] == 'deleting' || vol[:state] == 'deleted'
-            Chef::Log.debug("Volume #{volume_id} entered #{vol[:state]} state")
-            break
-          end
-          sleep 3
-        end
+        sleep 3
       end
-    rescue Timeout::Error
-      raise "Timed out waiting for volume to enter after #{timeout} seconds"
     end
+  rescue Aws::EC2::Errors::InvalidVolumeNotFound
+    nil
+  rescue Timeout::Error
+    raise "Timed out waiting for volume #{volume_id} deletion after #{timeout} seconds"
   end
 
   def mark_delete_on_termination(device_name, volume_id, instance_id)

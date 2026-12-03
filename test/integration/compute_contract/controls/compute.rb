@@ -88,6 +88,12 @@ control 'compute-classic-deregistered' do
 end
 
 control 'compute-removed' do
+  describe 'EBS volume selected by ID' do
+    it 'is absent' do
+      expect { ec2.describe_volumes(volume_ids: [ENV.fetch('COMPUTE_SPARE_VOLUME')]) }.to raise_error(Aws::EC2::Errors::InvalidVolumeNotFound)
+    end
+  end
+
   title 'Chef removes compute attachments and disables instance settings'
 
   describe 'managed network interface' do
