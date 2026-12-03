@@ -14,7 +14,7 @@ phase = ENV.fetch('SQS_CONTRACT_PHASE')
     if name.end_with?('.fifo') && phase != 'preserve'
       content_based_deduplication phase == 'create'
       deduplication_scope phase == 'create' ? 'queue' : 'messageGroup'
-      fifo_throughput_limit phase == 'create' ? 'perQueue' : 'perMessageGroup'
+      fifo_throughput_limit phase == 'create' ? 'perQueue' : 'perMessageGroupId'
     end
     action(phase == 'delete' ? :delete : :create)
   end

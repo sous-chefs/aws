@@ -15,7 +15,7 @@ property :maximum_message_size, Integer
 property :receive_message_wait_time_seconds, Integer
 property :content_based_deduplication, [true, false]
 property :deduplication_scope, String, equal_to: %w(queue messageGroup)
-property :fifo_throughput_limit, String, equal_to: %w(perQueue perMessageGroup)
+property :fifo_throughput_limit, String, equal_to: %w(perQueue perMessageGroupId)
 
 action :create do
   attributes = desired_attributes
