@@ -16,7 +16,7 @@ The `default` suite uses SDK stub responses and does not require live AWS creden
 
 ## S3 contract tests
 
-The `s3-emulator` CI job starts a pinned AWS Emulator with generated credentials
+The **AWS Emulator** CI job starts a pinned emulator with generated credentials
 and verifies the cookbook over HTTPS. It checks bucket settings, versioned
 uploads, a presigned download of an older version, delete markers, and repeat
 convergence. A repeated file converge fails if Chef attempts another presigned
