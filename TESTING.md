@@ -14,6 +14,63 @@ CI runs the `default` suite on every platform in `kitchen.dokken.yml`. The comma
 
 The `default` suite uses SDK stub responses and does not require live AWS credentials.
 
+## AWS Emulator integration tests
+
+The **AWS Emulator** CI jobs start the same pinned emulator with generated
+credentials. Each suite uses the shared Chef runner and an InSpec profile to
+verify service state over HTTPS with Workstation's bundled SDKs.
+
+- S3 verifies bucket settings, an encryption change from seeded SSE-KMS to
+  SSE-S3, versioned uploads, presigned downloads, delete markers, and repeat
+  convergence without another presigned GET.
+- DynamoDB verifies table creation, the partition key and capacity, then
+  confirms that a second Chef converge makes no changes.
+
+Each suite deletes its test resources, including when it uses an emulator that
+stays running between tests.
+
+With AWS Emulator, Chef Workstation, `jq`, and `curl` installed on Linux, run:
+
+```sh
+bash test/integration/aws_emulator/run.sh s3
+bash test/integration/aws_emulator/run.sh dynamodb
+```
+
+For a running emulator in Docker, publish its HTTPS port only on loopback and
+copy the generated CA and credentials file from the container. Set
+`AWS_EMULATOR_ENDPOINT`, `AWS_EMULATOR_CA`, and `AWS_EMULATOR_CREDENTIALS` to the
+loopback HTTPS URL and local file paths, then run
+`chef exec ruby test/integration/s3_contract/run.rb emulator` or
+`chef exec ruby test/integration/dynamodb_contract/run.rb emulator`.
+
+To add a service, give it a fixture recipe and an InSpec profile with its
+state assertions. Use the shared harness to converge the recipe and run the
+profile, then register the suite in the launcher and CI matrix.
+
+### Opt-in live S3 acceptance
+
+The **S3 live acceptance** workflow is manual and runs only from `main`. Set up
+a GitHub environment named `s3-live`, restricted to `main`, and configure these
+environment variables:
+
+- `AWS_S3_TEST_ROLE_ARN`: GitHub OIDC role in a dedicated AWS test account.
+- `AWS_S3_TEST_ACCOUNT_ID`: that account's 12-digit ID.
+- `AWS_S3_TEST_REGION`: region for the disposable bucket and test KMS key.
+- `AWS_S3_TEST_KMS_KEY_ARN`: ARN of an existing customer-managed test key.
+
+Limit the role's OIDC trust to the `repo:sous-chefs/aws:environment:s3-live`
+subject and the `sts.amazonaws.com` audience. Give the role bucket and object
+permissions only for `sous-chefs-s3-contract-*`, including policy, versioning,
+encryption, public access block, and object version read/delete. Allow
+`kms:GenerateDataKey` and `kms:Decrypt` on the designated test key.
+
+The live run checks the caller's account before doing any work, creates a
+unique bucket, and waits 15 minutes for first-time versioning propagation.
+It additionally verifies inherited SSE-KMS and S3 Bucket Keys and tests a
+bucket-policy denial. Cleanup removes object versions, delete markers and the
+bucket. If a runner is forcibly interrupted, check the test account for a
+leftover bucket with the `sous-chefs-s3-contract-` prefix.
+
 ## Live AWS Validation
 
 Live suites are defined in `kitchen.live.yml` and grouped by capability:
