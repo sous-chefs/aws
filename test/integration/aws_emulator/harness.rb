@@ -23,7 +23,7 @@ module AwsIntegration
     def initialize(suite, workspace, emulator:, service:, sdk_options: {})
       @suite = suite
       @emulator = emulator
-      @service = service
+      @services = service.is_a?(Hash) ? service : { service => service.to_sym }
       @sdk_options = sdk_options
       @workspace = workspace
       @env = {
@@ -78,15 +78,15 @@ module AwsIntegration
       FileUtils.cp(File.join(@suite, 'recipe.rb'), File.join(fixture, 'recipes', 'default.rb'))
       @config = File.join(@workspace, 'client.rb')
       config = <<~CHEF
-        require 'aws-sdk-#{@service}'
         cookbook_path [#{cookbooks.inspect}]
         file_cache_path #{File.join(@workspace, 'cache').inspect}
         file_backup_path #{File.join(@workspace, 'backup').inspect}
         no_proxy '127.0.0.1,localhost'
       CHEF
+      @services.each_key { |gem_name| config << "require #{"aws-sdk-#{gem_name}".inspect}\n" }
       if @emulator
         options = AwsIntegration.emulator_options.slice(:endpoint, :ssl_ca_bundle).merge(@sdk_options)
-        config << "Aws.config[#{@service.to_sym.inspect}] = #{options.inspect}\n"
+        @services.each_value { |service_name| config << "Aws.config[#{service_name.inspect}] = #{options.inspect}\n" }
       end
       extra_config = File.join(@suite, 'chef_config.rb')
       config << File.read(extra_config) if File.file?(extra_config)

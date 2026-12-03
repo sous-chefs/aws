@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [s3, dynamodb]
+        suite: [s3, dynamodb, identity, orchestration, compute]
     env:
       EMULATOR_SUITE: ${{ matrix.suite }}
     steps:

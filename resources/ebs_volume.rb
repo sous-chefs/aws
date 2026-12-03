@@ -44,9 +44,7 @@ action :create do
       compatible = volume_compatible_with_resource_definition?(attached_volume)
       raise "Volume #{attached_volume.volume_id} attached at #{attached_volume.attachments.first.device} but does not conform to this resource's specifications" unless compatible
       Chef::Log.debug("The volume matches the resource's definition, so the volume is assumed to be already created")
-      converge_by("remember volume id #{attached_volume.volume_id} for #{new_resource.name}") do
-        remember_volume_id(attached_volume.volume_id)
-      end
+      remember_volume_id(attached_volume.volume_id)
     else
       # If not, create volume and remember its id for later actions in the run
       converge_message = "create a #{new_resource.size}GB volume in #{new_resource.region} "

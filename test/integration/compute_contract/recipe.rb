@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+name = ENV.fetch('COMPUTE_NAME')
+aws_region = ENV.fetch('COMPUTE_REGION')
+zone = ENV.fetch('COMPUTE_ZONE')
+instance = ENV.fetch('COMPUTE_INSTANCE')
+subnet = ENV.fetch('COMPUTE_SUBNET')
+removing = ENV.fetch('COMPUTE_PHASE') == 'remove'
+
+# The test host supplies a synthetic interface name for the fixture's primary ENI.
+node.override['network']['interfaces']['contract0']['addresses'] = { '02:00:00:00:00:01' => { 'family' => 'lladdr' } }
+
+aws_security_group name do
+  region aws_region
+  vpc_id ENV.fetch('COMPUTE_VPC')
+  ip_permissions [{ ip_protocol: 'tcp', from_port: 443, to_port: 443, ip_ranges: [{ cidr_ip: '10.22.0.0/16' }] }]
+  tags [{ key: 'Contract', value: name }]
+  action :create
+  not_if { removing }
+end
+
+aws_network_interface name do
+  region aws_region
+  subnet_id subnet
+  instance_id instance
+  device_index 1
+  description 'Chef emulator contract'
+  action(removing ? [:detach, :delete] : [:create, :attach])
+end
+
+aws_ebs_volume name do
+  region aws_region
+  availability_zone zone
+  size 2
+  device '/dev/sdf'
+  timeout 15
+  tags('Contract' => name)
+  action(removing ? :detach : [:create, :attach])
+end
+
+aws_elastic_ip ENV.fetch('COMPUTE_ADDRESS') do
+  region aws_region
+  timeout 15
+  action(removing ? :disassociate : :associate)
+end
+
+aws_secondary_ip name do
+  region aws_region
+  interface 'contract0'
+  ip '10.22.0.50'
+  timeout 15
+  action(removing ? :unassign : :assign)
+end
+
+aws_instance_monitoring name do
+  region aws_region
+  action(removing ? :disable : :enable)
+end
+
+aws_instance_term_protection name do
+  region aws_region
+  action(removing ? :disable : :enable)
+end
+
+aws_instance_role name do
+  region aws_region
+  profile_arn ENV.fetch('COMPUTE_PROFILE')
+  action :associate
+  not_if { removing }
+end
+
+aws_resource_tag instance do
+  region aws_region
+  tags('Contract' => name)
+  action(removing ? :remove : :update)
+end
+
+aws_elastic_lb name do
+  region aws_region
+  subnets [subnet]
+  listeners [{ protocol: 'HTTP', load_balancer_port: 80, instance_protocol: 'HTTP', instance_port: 8080 }]
+  action(removing ? [:deregister, :delete] : [:create, :register])
+end
+
+aws_autoscaling name do
+  region aws_region
+  asg_name name
+  action(removing ? :detach_instance : :attach_instance)
+end
