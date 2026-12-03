@@ -149,3 +149,15 @@ installation assertions against the now-uninstalled agents.
 SSM uses the vendor's custom-identity support with a synthetic instance ID and
 dummy credentials in the isolated fixture. Live registration and AWS communication
 are outside this suite.
+
+### Opt-in live CloudWatch acceptance
+
+With credentials for a test account, run the command below from the cookbook
+directory. The runner checks the account ID and uses `us-west-2`. It creates
+temporary log and alarm resources, publishes matching log events, waits for
+the alarm to enter `ALARM`, and deletes the test resources on exit.
+
+```bash
+AWS_CLOUDWATCH_TEST_LIVE=1 AWS_CLOUDWATCH_TEST_ACCOUNT=123456789012 \
+  chef exec ruby test/integration/cloudwatch_contract/live.rb
+```
