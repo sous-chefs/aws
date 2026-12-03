@@ -35,9 +35,11 @@ control 'compute-configured' do
     it { should contain_exactly(have_attributes(instance_id: instance_id, device_index: 1, status: 'attached')) }
   end
 
-  describe 'attached EBS volume' do
+  describe 'attached EBS volume encrypted with the fixture KMS key' do
     subject { volumes.call.first }
     its('size') { should eq 2 }
+    its('encrypted') { should eq true }
+    its('kms_key_id') { should eq ENV.fetch('COMPUTE_KMS_KEY_ARN') }
     its('attachments') { should contain_exactly(have_attributes(instance_id: instance_id, device: '/dev/sdf', state: 'attached')) }
   end
 

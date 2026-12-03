@@ -32,6 +32,9 @@ aws_ebs_volume name do
   region aws_region
   availability_zone zone
   size 2
+  volume_type 'gp2'
+  encrypted true
+  kms_key_id ENV.fetch('COMPUTE_KMS_KEY_ARN')
   device '/dev/sdf'
   timeout 15
   tags('Contract' => name)

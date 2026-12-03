@@ -80,16 +80,36 @@ describe 'aws_ebs_volume' do
     expect(requests).to eq([:describe_volumes])
   end
 
-  it 'passes explicit KMS encryption and tags on volume creation' do
+  it 'waits for a KMS-encrypted volume that is temporarily absent while preserving the create options' do
     key = 'arn:aws:kms:us-west-2:123456789012:key/example'
     client.stub_responses(:create_volume, volume_id: 'vol-example')
-    client.stub_responses(:describe_volumes, volumes: [{ volume_id: 'vol-example', state: 'available' }])
+    client.stub_responses(:describe_volumes, ['InvalidVolume.NotFound', { volumes: [{ volume_id: 'vol-example', state: 'available' }] }])
 
     converge_volume(:create, availability_zone: 'us-west-2a', size: 2, encrypted: true, kms_key_id: key, tags: { 'Owner' => 'storage' })
 
     params = client.api_requests.find { |request| request[:operation_name] == :create_volume }[:params]
     expect(params).to include(encrypted: true, kms_key_id: key, tag_specifications: [{ resource_type: 'volume', tags: [{ key: 'Owner', value: 'storage' }] }])
-    expect(requests).not_to include(:create_tags)
+    expect(requests).to eq(%i(create_volume describe_volumes describe_volumes))
+  end
+
+  it 'reports KMS guidance if an encrypted volume never becomes visible' do
+    client.stub_responses(:create_volume, volume_id: 'vol-example')
+    client.stub_responses(:describe_volumes, 'InvalidVolume.NotFound')
+
+    expect do
+      converge_volume(:create, availability_zone: 'us-west-2a', size: 2, encrypted: true, kms_key_id: 'alias/storage', timeout: 1)
+    end.to raise_error(RuntimeError, /vol-example.*KMS key.*allowed/)
+
+    expect(requests).to eq(%i(create_volume describe_volumes))
+  end
+
+  it 'fails promptly when the newly created volume enters the error state' do
+    client.stub_responses(:create_volume, volume_id: 'vol-example')
+    client.stub_responses(:describe_volumes, volumes: [{ volume_id: 'vol-example', state: 'error' }])
+
+    expect do
+      converge_volume(:create, availability_zone: 'us-west-2a', size: 2)
+    end.to raise_error(RuntimeError, /vol-example entered error/)
   end
 
   it 'tags snapshots rather than the source volume' do
