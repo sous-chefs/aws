@@ -85,7 +85,9 @@ action :attach do
     raise "Volume #{volume.volume_id} is attached to a different instance or device" unless attachment
     raise "Volume #{volume.volume_id} is currently detaching" if attachment.state == 'detaching'
 
-    wait_for_attachment(volume.volume_id, target_instance, target_device, new_resource.timeout) unless attachment.state == 'attached'
+    unless attachment.state == 'attached' || Chef::Config[:why_run]
+      wait_for_attachment(volume.volume_id, target_instance, target_device, new_resource.timeout)
+    end
     remember_volume_id(volume.volume_id)
   end
 end
@@ -93,7 +95,9 @@ end
 action :detach do
   volume = determine_volume(allow_absent: true)
   if volume && !volume.attachments.empty?
-    attachment = volume.attachments.find { |entry| entry.instance_id == instance_id }
+    attachment = volume.attachments.find do |entry|
+      entry.instance_id == instance_id && (!new_resource.device || entry.device == new_resource.device)
+    end
     if attachment && attachment.state != 'detaching'
       converge_by("detach volume #{volume.volume_id} from #{attachment.instance_id}") do
         ec2.detach_volume(volume_id: volume.volume_id, instance_id: attachment.instance_id, device: attachment.device)

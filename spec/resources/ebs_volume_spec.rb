@@ -16,7 +16,6 @@ describe 'aws_ebs_volume' do
   end
 
   def converge_volume(operation, **properties)
-    chef_runner_instance.node.automatic['ec2'] = { 'instance_id' => 'i-example' }
     chef_runner_instance.converge_block do
       aws_ebs_volume 'example-volume' do
         region 'us-west-2'
@@ -51,6 +50,7 @@ describe 'aws_ebs_volume' do
   end
 
   it 'remembers an existing attachment without attaching it again' do
+    automatic_attributes['ec2']['instance_id'] = 'i-example'
     client.stub_responses(:describe_volumes, volumes: [{
                             volume_id: 'vol-example', state: 'in-use',
                             attachments: [{ instance_id: 'i-example', device: '/dev/sdf', state: 'attached' }]
