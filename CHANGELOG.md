@@ -2,6 +2,24 @@
 
 This file is used to list changes made in each version of the aws cookbook.
 
+## [10.3.0](https://github.com/sous-chefs/aws/compare/v10.2.0...v10.3.0) (2026-12-03)
+
+
+### Features
+
+* **cloudwatch:** manage log groups and metric filters ([#649](https://github.com/sous-chefs/aws/issues/649)) ([2aa3636](https://github.com/sous-chefs/aws/commit/2aa36363524739935d3c9e8b99c1aa400d1e0aaa))
+* **ebs:** modify existing volumes in place ([#663](https://github.com/sous-chefs/aws/issues/663)) ([26361cf](https://github.com/sous-chefs/aws/commit/26361cf16579c326910f3befcdc6c244b4777e97))
+* **elb:** manage Application and Network load balancers ([#656](https://github.com/sous-chefs/aws/issues/656)) ([83fd789](https://github.com/sous-chefs/aws/commit/83fd78938a27a23713f551e4a397fad1d870247f))
+
+
+### Bug Fixes
+
+* **cloudwatch:** reconcile metric alarms ([#648](https://github.com/sous-chefs/aws/issues/648)) ([48d6309](https://github.com/sous-chefs/aws/commit/48d63096e341bb02741d801d1823c07a52ea2b37))
+* **ebs:** delete volumes by ID and handle missing volumes ([#660](https://github.com/sous-chefs/aws/issues/660)) ([397d3ab](https://github.com/sous-chefs/aws/commit/397d3abe35134051bd3dc5a73b00e63d1c8ce7be))
+* **ebs:** reconcile existing attachments and no-op detaches ([#661](https://github.com/sous-chefs/aws/issues/661)) ([c9658df](https://github.com/sous-chefs/aws/commit/c9658df8c37e3c256b0c4b3b59d453189f720dd9))
+* **ebs:** tag volumes and snapshots at creation ([#662](https://github.com/sous-chefs/aws/issues/662)) ([77f09f1](https://github.com/sous-chefs/aws/commit/77f09f16a72942691b203b173813fec54d9fa8e1))
+* **elb:** reconcile Classic load balancer registration safely ([#655](https://github.com/sous-chefs/aws/issues/655)) ([f2807da](https://github.com/sous-chefs/aws/commit/f2807daa900473515d22689859b9281cae9d0a75))
+
 ## [10.2.0](https://github.com/sous-chefs/aws/compare/v10.1.0...v10.2.0) (2026-12-03)
 
 
