@@ -100,7 +100,7 @@ begin
     iam.delete_instance_profile(instance_profile_name: name)
   end
 
-  spare_volume = ec2.create_volume(availability_zone: zone, size: 1).volume_id
+  spare_volume = ec2.create_volume(availability_zone: zone, size: 1, volume_type: 'gp3').volume_id
   cleanup << lambda do
     ec2.delete_volume(volume_id: spare_volume)
   rescue Aws::EC2::Errors::InvalidVolumeNotFound
@@ -129,6 +129,10 @@ begin
     harness.converge(env.merge('COMPUTE_PHASE' => 'deregister'))
     harness.verify('compute-classic-deregistered', env)
     harness.converge(env.merge('COMPUTE_PHASE' => 'deregister'), unchanged: true)
+    modify_env = env.merge('COMPUTE_PHASE' => 'modify_ebs')
+    harness.converge(modify_env)
+    harness.verify('compute-ebs-modified', env)
+    harness.converge(modify_env, unchanged: true)
     harness.converge(env.merge('COMPUTE_PHASE' => 'remove'))
     harness.verify('compute-removed', env)
   end

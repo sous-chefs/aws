@@ -127,6 +127,32 @@ action :delete do
   end
 end
 
+action :modify do
+  volume = determine_volume
+  desired = volume_modification_settings(volume)
+  unless desired.empty?
+    modification = current_modification(volume.volume_id)
+    if modification && %w(modifying optimizing).include?(modification.modification_state)
+      unless modification_matches?(modification, desired)
+        raise "A different modification is active for volume #{volume.volume_id}"
+      end
+
+      wait_for_modification(volume.volume_id, desired, modification) unless Chef::Config[:why_run]
+    else
+      changing_type = desired.key?(:volume_type) && desired[:volume_type] != volume.volume_type
+      changes = desired.reject do |property, value|
+        volume[property] == value && !(changing_type && %i(iops throughput).include?(property))
+      end
+      unless changes.empty?
+        converge_by("modify EBS volume #{volume.volume_id}") do
+          started = ec2.modify_volume(volume_id: volume.volume_id, **changes).volume_modification
+          wait_for_modification(volume.volume_id, desired, started)
+        end
+      end
+    end
+  end
+end
+
 action :snapshot do
   vol = determine_volume
   converge_by("create a snapshot for volume: #{vol[:volume_id]}") do
@@ -359,6 +385,56 @@ action_class do
     ohai 'Reload Ohai data for volume change' do
       action :nothing
     end.run_action(:reload)
+  end
+
+  def volume_modification_settings(volume)
+    desired = {}
+    { size: :size, volume_type: :volume_type, iops: :piops, throughput: :throughput }.each do |setting, property|
+      desired[setting] = new_resource.public_send(property) if new_resource.property_is_set?(property)
+    end
+    if desired[:size] && desired[:size] < volume.size
+      raise ArgumentError, "Cannot shrink EBS volume #{volume.volume_id}"
+    end
+
+    type = desired.fetch(:volume_type, volume.volume_type)
+    if desired.key?(:iops) && (!%w(gp3 io1 io2).include?(type) || !desired[:iops].positive?)
+      raise ArgumentError, 'Positive IOPS can only be configured on gp3, io1, or io2 volumes'
+    end
+    if desired.key?(:throughput) && (type != 'gp3' || !desired[:throughput].positive?)
+      raise ArgumentError, 'Positive throughput can only be configured on gp3 volumes'
+    end
+    desired
+  end
+
+  def current_modification(volume_id)
+    ec2.describe_volumes_modifications(volume_ids: [volume_id]).volumes_modifications.first
+  end
+
+  def modification_matches?(modification, desired)
+    desired.all? { |property, value| modification[:"target_#{property}"] == value }
+  end
+
+  def wait_for_modification(volume_id, desired, initial)
+    start_time = initial&.start_time
+    modification = initial
+    Timeout.timeout(new_resource.timeout) do
+      loop do
+        if modification && (!start_time || (modification.start_time && modification.start_time >= start_time))
+          if modification.modification_state == 'failed'
+            raise "Modification failed for EBS volume #{volume_id}: #{modification.status_message}"
+          end
+          if modification.modification_state == 'completed' && modification_matches?(modification, desired)
+            break
+          end
+        end
+
+        sleep 3 if modification
+        modification = current_modification(volume_id)
+        sleep 3 unless modification
+      end
+    end
+  rescue Timeout::Error
+    raise "Timed out waiting for EBS volume #{volume_id} modification after #{new_resource.timeout} seconds"
   end
 
   def creation_tags(resource_type)

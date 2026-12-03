@@ -87,6 +87,15 @@ control 'compute-classic-deregistered' do
   end
 end
 
+control 'compute-ebs-modified' do
+  describe 'EBS volume modified in place' do
+    subject { ec2.describe_volumes(volume_ids: [ENV.fetch('COMPUTE_SPARE_VOLUME')]).volumes.first }
+    its('size') { should eq 2 }
+    its('iops') { should eq 3500 }
+    its('throughput') { should eq 150 }
+  end
+end
+
 control 'compute-removed' do
   describe 'snapshot tagged at creation' do
     subject { ec2.describe_snapshots(owner_ids: ['self'], filters: [{ name: 'tag:Contract', values: [name] }]).snapshots }
