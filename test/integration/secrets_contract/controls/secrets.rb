@@ -15,3 +15,10 @@ control 'secret-value' do
     end
   end
 end
+
+control 'secret-deletion' do
+  describe 'the Chef-managed secret pending deletion' do
+    subject { client.describe_secret(secret_id: name) }
+    its('deleted_date') { should be_a Time }
+  end
+end
