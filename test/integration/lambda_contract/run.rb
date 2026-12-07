@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'aws-sdk-iam'
+require 'aws-sdk-sqs'
 require 'json'
 require 'securerandom'
 require 'tmpdir'
@@ -13,6 +14,12 @@ options = { region: 'us-west-2', **AwsIntegration.emulator_options }
 iam = Aws::IAM::Client.new(**options)
 trust = { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Principal: { Service: 'lambda.amazonaws.com' }, Action: 'sts:AssumeRole' }] }
 role = iam.create_role(role_name: name, assume_role_policy_document: JSON.generate(trust)).role
+
+sqs = Aws::SQS::Client.new(**options)
+queue_url = sqs.create_queue(queue_name: name).queue_url
+queue_arn = sqs.get_queue_attributes(queue_url: queue_url, attribute_names: ['QueueArn']).attributes.fetch('QueueArn')
+policy = { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: %w(sqs:ReceiveMessage sqs:DeleteMessage sqs:GetQueueAttributes), Resource: queue_arn }] }
+iam.put_role_policy(role_name: name, policy_name: 'consume-fixture', policy_document: JSON.generate(policy))
 
 Dir.mktmpdir('lambda-contract-') do |workspace|
   fixture = File.expand_path('../../fixtures/cookbooks/aws_test/files/default/lambda-contract.py', __dir__)
@@ -28,6 +35,7 @@ Dir.mktmpdir('lambda-contract-') do |workspace|
   env = {
     'LAMBDA_CONTRACT_NAME' => name,
     'LAMBDA_CONTRACT_ROLE' => role.arn,
+    'LAMBDA_CONTRACT_QUEUE' => queue_arn,
     'LAMBDA_CONTRACT_LAYER' => archives.fetch('layer'),
   }
   harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::lambda_contract', emulator: true, service: 'lambda')
@@ -47,4 +55,6 @@ Dir.mktmpdir('lambda-contract-') do |workspace|
   harness.verify('lambda-deleted', removed)
 end
 
+iam.delete_role_policy(role_name: name, policy_name: 'consume-fixture')
 iam.delete_role(role_name: name)
+sqs.delete_queue(queue_url: queue_url)
