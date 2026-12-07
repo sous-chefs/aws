@@ -2,6 +2,7 @@
 
 require 'aws-sdk-lambda'
 require 'digest'
+require 'json'
 require ENV.fetch('AWS_INTEGRATION_HARNESS')
 
 client = Aws::Lambda::Client.new(region: 'us-west-2', **AwsIntegration.emulator_options)
@@ -23,6 +24,21 @@ control 'lambda-deployed' do
 
   describe client.list_layer_versions(layer_name: name).layer_versions do
     its('size') { should eq 1 }
+  end
+  describe 'the stable Lambda alias' do
+    subject { client.get_alias(function_name: name, name: 'current') }
+    its('function_version') { should eq(phase == 'create' ? '1' : '2') }
+  end
+
+  describe 'the fixture Lambda permission' do
+    subject { JSON.parse(client.get_policy(function_name: name).policy).fetch('Statement').map { |statement| statement.fetch('Sid') } }
+    it { should contain_exactly 'fixture-notification' }
+  end
+
+  describe 'the SQS event source mapping' do
+    subject { client.list_event_source_mappings(function_name: "#{name}:current", event_source_arn: ENV.fetch('LAMBDA_CONTRACT_QUEUE')).event_source_mappings.first }
+    its('batch_size') { should eq(phase == 'create' ? 5 : 10) }
+    its('state') { should eq(phase == 'create' ? 'Disabled' : 'Enabled') }
   end
 end
 

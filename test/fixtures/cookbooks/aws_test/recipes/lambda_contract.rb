@@ -4,6 +4,27 @@ name = ENV.fetch('LAMBDA_CONTRACT_NAME')
 phase = ENV.fetch('LAMBDA_CONTRACT_PHASE')
 deleting = phase == 'delete'
 
+if deleting
+  aws_lambda_event_source_mapping 'fixture queue mapping' do
+    region 'us-west-2'
+    function_name "#{name}:current"
+    queue_arn ENV.fetch('LAMBDA_CONTRACT_QUEUE')
+    action :delete
+  end
+
+  aws_lambda_permission 'fixture-notification' do
+    region 'us-west-2'
+    function_name name
+    action :delete
+  end
+
+  aws_lambda_alias 'current' do
+    region 'us-west-2'
+    function_name name
+    action :delete
+  end
+end
+
 unless deleting
   aws_lambda_layer name do
     region 'us-west-2'
@@ -30,5 +51,28 @@ if deleting
     region 'us-west-2'
     version_number 1
     action :delete
+  end
+end
+
+unless deleting
+  aws_lambda_alias 'current' do
+    region 'us-west-2'
+    function_name name
+    function_version lazy { node.run_state.fetch('lambda-contract-version') }
+  end
+
+  aws_lambda_permission 'fixture-notification' do
+    region 'us-west-2'
+    function_name name
+    principal 's3.amazonaws.com'
+    source_arn "arn:aws:s3:::#{name}"
+  end
+
+  aws_lambda_event_source_mapping 'fixture queue mapping' do
+    region 'us-west-2'
+    function_name "#{name}:current"
+    queue_arn ENV.fetch('LAMBDA_CONTRACT_QUEUE')
+    batch_size(phase == 'create' ? 5 : 10)
+    enabled(phase == 'update')
   end
 end
