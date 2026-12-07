@@ -1,0 +1,23 @@
+# frozen_string_literal: true
+
+phase = ENV.fetch('SECRETS_CONTRACT_PHASE')
+aws_secretsmanager_secret ENV.fetch('SECRETS_CONTRACT_NAME') do
+  region 'us-west-2'
+  secret_string(phase == 'create' ? 'fixture-first' : 'fixture-second')
+end
+
+aws_ssm_parameter_store 'read the secret through SSM' do
+  region 'us-west-2'
+  path "/aws/reference/secretsmanager/#{ENV.fetch('SECRETS_CONTRACT_NAME')}"
+  with_decryption true
+  return_key 'secrets-contract-reference'
+  action :get
+end
+
+ruby_block 'verify the SSM reference returned the current fixture value' do
+  not_if { ENV['SECRETS_CONTRACT_REPEAT'] == 'true' }
+  block do
+    expected = phase == 'create' ? 'fixture-first' : 'fixture-second'
+    raise 'SSM reference returned an unexpected value' unless node.run_state['secrets-contract-reference'] == expected
+  end
+end
