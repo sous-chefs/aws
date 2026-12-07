@@ -55,7 +55,7 @@ value = updated ? 'second' : 'first'
 aws_ssm_parameter_store parameter do
   region aws_region
   description 'Emulator integration contract'
-  type 'String'
+  type 'SecureString'
   value value
   action resource_action
 end
@@ -64,6 +64,7 @@ unless removing
   aws_ssm_parameter_store 'read one parameter' do
     region aws_region
     path parameter
+    with_decryption true
     return_key 'identity_contract_parameter'
     action :get
   end
@@ -71,6 +72,7 @@ unless removing
   aws_ssm_parameter_store 'read named parameters' do
     region aws_region
     path [parameter]
+    with_decryption true
     return_key 'identity_contract_parameters'
     action :get_parameters
   end
@@ -79,6 +81,7 @@ unless removing
     region aws_region
     path "/#{name}"
     recursive true
+    with_decryption true
     return_key 'identity_contract_parameter_tree'
     action :get_parameters_by_path
   end

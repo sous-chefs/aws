@@ -65,8 +65,8 @@ control 'identity-present' do
   end
 
   describe 'the Chef-managed Systems Manager parameter' do
-    subject { ssm.get_parameter(name: parameter_name).parameter }
-    its('type') { should eq 'String' }
+    subject { ssm.get_parameter(name: parameter_name, with_decryption: true).parameter }
+    its('type') { should eq 'SecureString' }
     its('value') { should eq(updated ? 'second' : 'first') }
     its('version') { should eq(updated ? 2 : 1) }
   end
