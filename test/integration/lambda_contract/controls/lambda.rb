@@ -12,7 +12,7 @@ control 'lambda-deployed' do
   layer = client.list_layer_versions(layer_name: name).layer_versions.first
   describe 'the Chef-managed Lambda function' do
     subject { client.get_function_configuration(function_name: name) }
-    its('code_sha256') { should eq Digest::SHA256.file(ENV.fetch('LAMBDA_CONTRACT_CODE')).base64digest }
+    its('code_sha_256') { should eq Digest::SHA256.file(ENV.fetch('LAMBDA_CONTRACT_CODE')).base64digest }
     its('timeout') { should eq(phase == 'create' ? 5 : 10) }
     its('layers') { should contain_exactly(have_attributes(arn: layer.layer_version_arn)) }
   end

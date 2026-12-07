@@ -21,7 +21,7 @@ action :publish do
   current = lambda_client.list_layer_versions(**options).lazy.flat_map(&:layer_versions).find do |version|
     next false unless Array(version.compatible_runtimes).sort == new_resource.compatible_runtimes.sort
 
-    lambda_client.get_layer_version(**options, version_number: version.version).content.code_sha256 == digest
+    lambda_client.get_layer_version(**options, version_number: version.version).content.code_sha_256 == digest
   end
 
   unless current

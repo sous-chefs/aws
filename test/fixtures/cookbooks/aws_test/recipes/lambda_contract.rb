@@ -20,7 +20,7 @@ aws_lambda_function name do
   handler 'index.handler'
   role_arn ENV.fetch('LAMBDA_CONTRACT_ROLE')
   timeout(phase == 'create' ? 5 : 10)
-  layers lazy { [node.run_state.fetch('lambda-contract-layer')] }
+  layers(lazy { [node.run_state.fetch('lambda-contract-layer')] }) unless deleting
   return_key 'lambda-contract-version'
   action(deleting ? :delete : [:create, :publish])
 end
