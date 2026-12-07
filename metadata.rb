@@ -25,6 +25,7 @@ source_url 'https://github.com/sous-chefs/aws'
 issues_url 'https://github.com/sous-chefs/aws/issues'
 chef_version '>= 15.3'
 
+gem 'aws-sdk-cloudfront', '~> 1.62.0'
 gem 'aws-sdk-cloudformation', '~> 1.21.0'
 gem 'aws-sdk-cloudwatch', '~> 1.22.0'
 gem 'aws-sdk-cloudwatchlogs', '~> 1.51.0'

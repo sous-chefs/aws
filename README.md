@@ -14,6 +14,7 @@ This is a resource-only cookbook. The legacy top-level recipes `aws::default` an
 
 Included resources:
 
+- [CloudFront distributions](documentation/aws_cloudfront_distribution.md)
 - [S3 bucket website configuration](documentation/aws_s3_bucket_website.md)
 
 - [Secrets Manager secrets](documentation/aws_secretsmanager_secret.md)
