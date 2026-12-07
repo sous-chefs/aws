@@ -9,6 +9,7 @@ include AwsCookbook::Ec2
 
 property :secret_name, String, name_property: true
 property :secret_string, String, required: [:create], sensitive: true
+property :sensitive, [true, false], default: true
 
 action :create do
   metadata = secret_metadata

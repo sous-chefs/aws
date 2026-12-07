@@ -28,8 +28,9 @@ describe 'aws_secretsmanager_secret' do
   it 'creates a missing secret' do
     client.stub_responses(:describe_secret, 'ResourceNotFoundException')
 
-    converge_secret(secret_string: 'fixture-secret')
+    run = converge_secret(secret_string: 'fixture-secret')
 
+    expect(run.find_resource(:aws_secretsmanager_secret, 'application').sensitive).to eq true
     expect(operations).to eq(%i(describe_secret create_secret))
     expect(client.api_requests.last[:params]).to include(name: 'application', secret_string: 'fixture-secret')
   end
