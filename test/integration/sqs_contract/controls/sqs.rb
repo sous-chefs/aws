@@ -10,14 +10,17 @@ sqs = Aws::SQS::Client.new(region: 'us-west-2', **AwsIntegration.emulator_option
 
 control 'sqs-lifecycle' do
   [prefix, "#{prefix}.fifo"].each do |name|
+    dead_letter = name.sub(/(?:\.fifo)?\z/) { |suffix| "-dlq#{suffix}" }
     if phase == 'delete'
-      describe name do
-        subject do
-          sqs.get_queue_url(queue_name: name)
-        rescue Aws::SQS::Errors::QueueDoesNotExist, Aws::SQS::Errors::NonExistentQueue
-          nil
+      [name, dead_letter].each do |queue|
+        describe queue do
+          subject do
+            sqs.get_queue_url(queue_name: queue)
+          rescue Aws::SQS::Errors::QueueDoesNotExist, Aws::SQS::Errors::NonExistentQueue
+            nil
+          end
+          it { should be_nil }
         end
-        it { should be_nil }
       end
     else
       queue_url = sqs.get_queue_url(queue_name: name).queue_url
@@ -40,9 +43,39 @@ control 'sqs-lifecycle' do
           it { should eq(phase == 'create' ? { 'Suite' => 'sqs', 'Initial' => 'yes' } : { 'Suite' => 'updated' }) }
         end
       end
+      dead_letter_url = sqs.get_queue_url(queue_name: dead_letter).queue_url
+      dead_letter_attributes = sqs.get_queue_attributes(queue_url: dead_letter_url, attribute_names: ['All']).attributes
+      allow_policy = JSON.parse(dead_letter_attributes.fetch('RedriveAllowPolicy', '{"redrivePermission":"allowAll"}'))
+      describe "redrive allow policy for #{dead_letter}" do
+        subject { allow_policy }
+        its(['redrivePermission']) { should eq(%w(create reset).include?(phase) ? 'allowAll' : 'byQueue') }
+        unless %w(create reset).include?(phase)
+          its(['sourceQueueArns']) { should eq [attributes.fetch('QueueArn')] }
+        end
+      end
+      if phase == 'reset'
+        describe attributes['RedrivePolicy'].to_s do
+          it { should be_empty }
+        end
+      else
+        describe "redrive policy for #{name}" do
+          subject { JSON.parse(attributes.fetch('RedrivePolicy')) }
+          its(['deadLetterTargetArn']) { should eq dead_letter_attributes.fetch('QueueArn') }
+          it 'has the expected receive count' do
+            expect(subject.fetch('maxReceiveCount').to_i).to eq(phase == 'create' ? 4 : 6)
+          end
+        end
+      end
       describe name do
         subject { attributes }
         its(['VisibilityTimeout']) { should eq(phase == 'create' ? '45' : '90') }
+        its(['SqsManagedSseEnabled']) { should eq(%w(create reencrypt).include?(phase) ? 'true' : 'false') }
+        if %w(update preserve).include?(phase)
+          its(['KmsMasterKeyId']) { should eq 'alias/aws/sqs' }
+          its(['KmsDataKeyReusePeriodSeconds']) { should eq '180' }
+        else
+          its(['KmsMasterKeyId']) { should be_nil }
+        end
         its(['DelaySeconds']) { should eq '1' }
         its(['MessageRetentionPeriod']) { should eq '86400' }
         its(['MaximumMessageSize']) { should eq '32768' }
