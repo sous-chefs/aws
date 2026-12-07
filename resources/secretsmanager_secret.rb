@@ -36,9 +36,12 @@ action_class do
   end
 
   def secret_metadata
-    secrets_manager.describe_secret(secret_id: new_resource.secret_name)
-  rescue Aws::SecretsManager::Errors::ResourceNotFoundException
-    nil
+    client = secrets_manager
+    begin
+      client.describe_secret(secret_id: new_resource.secret_name)
+    rescue Aws::SecretsManager::Errors::ResourceNotFoundException
+      nil
+    end
   end
 
   def current_secret_string(arn)

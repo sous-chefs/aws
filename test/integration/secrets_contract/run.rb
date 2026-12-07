@@ -13,12 +13,13 @@ client = Aws::SecretsManager::Client.new(region: 'us-west-2', **AwsIntegration.e
 
 Dir.mktmpdir('secrets-contract-') do |workspace|
   harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::secrets_contract',
-                                                                           emulator: true, service: 'secretsmanager')
+                                                                           emulator: true, service: { 'secretsmanager' => :secretsmanager, 'ssm' => :ssm })
   begin
+    hidden_values = %w(fixture-first fixture-second)
     %w(create update).each do |phase|
       phase_env = env.merge('SECRETS_CONTRACT_PHASE' => phase)
-      harness.converge(phase_env)
-      harness.converge(phase_env, unchanged: true)
+      harness.converge(phase_env, hidden_values: hidden_values)
+      harness.converge(phase_env.merge('SECRETS_CONTRACT_REPEAT' => 'true'), unchanged: true, hidden_values: hidden_values)
       harness.verify('secret-value', phase_env)
     end
   ensure

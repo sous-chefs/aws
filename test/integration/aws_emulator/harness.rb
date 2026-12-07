@@ -46,9 +46,10 @@ module AwsIntegration
       prepare_chef(chef_config)
     end
 
-    def converge(env, unchanged: false)
+    def converge(env, unchanged: false, hidden_values: [])
       output, status = Open3.capture2e(@env.merge(env), ENV.fetch('AWS_INTEGRATION_CHEF_CLIENT', 'chef-client'),
                                      '-z', '--no-listen', '-c', @config, '-o', "recipe[#{@recipe}]")
+      raise 'Chef output exposed a fixture secret' if hidden_values.any? { |value| output.include?(value) }
       puts output.gsub(%r{(https?://[^\s?]+)\?[^\s]+}, '\1?[redacted]') unless status.success?
       raise 'Chef converge failed' unless status.success?
       raise 'Repeat converge made updates' if unchanged && !output.match?(%r{\b0/\d+ resources updated})
