@@ -18,6 +18,7 @@ Included resources:
 - [Application and Network Load Balancers](documentation/aws_elbv2.md)
 - CloudWatch (`aws_cloudwatch`, [log groups](documentation/aws_cloudwatch_log_group.md), [metric filters](documentation/aws_cloudwatch_log_metric_filter.md))
 - CloudWatch Instance Monitoring (`aws_instance_monitoring`)
+- [SQS queues](documentation/aws_sqs_queue.md)
 - DynamoDB (`aws_dynamodb_table`)
 - EBS Volumes (`aws_ebs_volume`)
 - EC2 Instance Role (`aws_instance_role`)
