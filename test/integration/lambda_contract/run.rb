@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require 'aws-sdk-iam'
+require 'json'
+require 'securerandom'
+require 'tmpdir'
+require_relative '../aws_emulator/harness'
+
+abort 'Usage: run.rb emulator' unless ARGV == ['emulator']
+
+name = "sous-chefs-lambda-#{SecureRandom.hex(6)}"
+options = { region: 'us-west-2', **AwsIntegration.emulator_options }
+iam = Aws::IAM::Client.new(**options)
+trust = { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Principal: { Service: 'lambda.amazonaws.com' }, Action: 'sts:AssumeRole' }] }
+role = iam.create_role(role_name: name, assume_role_policy_document: JSON.generate(trust)).role
+
+Dir.mktmpdir('lambda-contract-') do |workspace|
+  fixture = File.expand_path('../../fixtures/cookbooks/aws_test/files/default/lambda-contract.py', __dir__)
+  source = File.read(fixture)
+  archives = %w(first second layer).to_h do |version|
+    index = File.join(workspace, 'index.py')
+    File.write(index, source.sub('first', version))
+    archive = File.join(workspace, "#{version}.zip")
+    raise 'Unable to build Lambda fixture ZIP' unless system('zip', '-q', '-j', '-X', archive, index)
+
+    [version, archive]
+  end
+  env = {
+    'LAMBDA_CONTRACT_NAME' => name,
+    'LAMBDA_CONTRACT_ROLE' => role.arn,
+    'LAMBDA_CONTRACT_LAYER' => archives.fetch('layer'),
+  }
+  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::lambda_contract', emulator: true, service: 'lambda')
+  begin
+    %w(create update).each do |phase|
+      code = phase == 'create' ? 'first' : 'second'
+      current = env.merge('LAMBDA_CONTRACT_PHASE' => phase, 'LAMBDA_CONTRACT_CODE' => archives.fetch(code))
+      harness.converge(current)
+      harness.converge(current, unchanged: true)
+      harness.verify('lambda-deployed', current)
+    end
+  ensure
+    removed = env.merge('LAMBDA_CONTRACT_PHASE' => 'delete', 'LAMBDA_CONTRACT_CODE' => archives.fetch('second'))
+    harness.converge(removed)
+  end
+  harness.converge(removed, unchanged: true)
+  harness.verify('lambda-deleted', removed)
+end
+
+iam.delete_role(role_name: name)

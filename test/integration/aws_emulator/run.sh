@@ -2,8 +2,8 @@
 set -euo pipefail
 
 case "${1:-}" in
-  s3|dynamodb|identity|orchestration|compute|elbv2|cloudwatch|sqs|secrets) suite="${1}_contract" ;;
-  *) echo "Usage: $0 s3|dynamodb|identity|orchestration|compute|elbv2|cloudwatch|sqs|secrets" >&2; exit 2 ;;
+  s3|dynamodb|identity|orchestration|compute|elbv2|cloudwatch|sqs|secrets|lambda) suite="${1}_contract" ;;
+  *) echo "Usage: $0 s3|dynamodb|identity|orchestration|compute|elbv2|cloudwatch|sqs|secrets|lambda" >&2; exit 2 ;;
 esac
 
 workspace=$(mktemp -d)
