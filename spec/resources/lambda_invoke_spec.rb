@@ -30,6 +30,7 @@ describe 'aws_lambda_invoke' do
 
     run = converge_invoke
 
+    expect(Aws::Lambda::Client).to have_received(:new).with(hash_including(http_read_timeout: 910, retry_limit: 0, max_attempts: 1))
     expect(client.api_requests.last[:params]).to include(
       invocation_type: 'RequestResponse', function_name: 'example', qualifier: 'stable',
       log_type: 'None', payload: '{"source":"fixture"}'

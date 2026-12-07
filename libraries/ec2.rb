@@ -65,7 +65,7 @@ module AwsCookbook
       use_fips_endpoint = opts.key?(:use_fips_endpoint) ? opts[:use_fips_endpoint] : false
       aws_interface_opts = { region: opts[:region],
                              http_proxy: ENV['http_proxy'],
-                             use_fips_endpoint: use_fips_endpoint }.merge(opts.slice(:http_read_timeout, :retry_limit))
+                             use_fips_endpoint: use_fips_endpoint }.merge(opts.slice(:http_read_timeout, :retry_limit, :max_attempts))
 
       if opts[:mock] || stub_aws_responses? # return a mocked interface
         aws_interface_opts[:stub_responses] = configured_stub_responses(aws_interface) || true

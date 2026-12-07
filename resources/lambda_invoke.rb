@@ -11,7 +11,7 @@ include AwsCookbook::Ec2
 
 property :function_name, String, name_property: true
 property :qualifier, String
-property :read_timeout, Integer, default: 910, callbacks: { 'must be positive' => ->(value) { value.positive? } }
+property :read_timeout, Integer, default: 910, callbacks: { 'must be positive' => lambda(&:positive?) }
 property :payload, [Hash, Array, String], default: {}, sensitive: true
 property :return_key, String, required: true
 property :sensitive, [true, false], default: true
@@ -23,7 +23,7 @@ action :invoke do
     node.run_state.delete(new_resource.return_key)
     request = { function_name: new_resource.function_name, qualifier: new_resource.qualifier,
                 invocation_type: 'RequestResponse', log_type: 'None', payload: json_payload }.compact
-    result = lambda_client(http_read_timeout: new_resource.read_timeout, retry_limit: 0).invoke(**request)
+    result = lambda_client(http_read_timeout: new_resource.read_timeout, retry_limit: 0, max_attempts: 1).invoke(**request)
     raise "Lambda function #{new_resource.function_name} reported an execution error" if result.function_error
 
     node.run_state[new_resource.return_key] = parse_lambda_json(result.payload.read, 'response')
