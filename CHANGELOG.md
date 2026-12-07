@@ -2,6 +2,14 @@
 
 This file is used to list changes made in each version of the aws cookbook.
 
+## [10.4.0](https://github.com/sous-chefs/aws/compare/v10.3.0...v10.4.0) (2026-12-07)
+
+
+### Features
+
+* **cloudfront:** manage static site distributions ([#675](https://github.com/sous-chefs/aws/issues/675)) ([7da02e9](https://github.com/sous-chefs/aws/commit/7da02e91287224e0c9dc24d20fb84a339847f7df)), closes [#70](https://github.com/sous-chefs/aws/issues/70)
+* **s3:** manage bucket website configuration ([#674](https://github.com/sous-chefs/aws/issues/674)) ([45c93c2](https://github.com/sous-chefs/aws/commit/45c93c2a946be96747a0b001d7f82db53d4d420d)), closes [#70](https://github.com/sous-chefs/aws/issues/70)
+
 ## [10.3.0](https://github.com/sous-chefs/aws/compare/v10.2.0...v10.3.0) (2026-12-07)
 
 

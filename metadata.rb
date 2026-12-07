@@ -5,7 +5,7 @@ maintainer       'Sous Chefs'
 maintainer_email 'help@sous-chefs.org'
 license          'Apache-2.0'
 description      'Provides resources for managing AWS resources'
-version          '10.3.0'
+version          '10.4.0'
 
 supports 'ubuntu'
 supports 'debian'
