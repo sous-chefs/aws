@@ -6,9 +6,9 @@ module AwsCookbook
   module Lambda
     include AwsCookbook::Ec2
 
-    def lambda_client
+    def lambda_client(**options)
       require 'aws-sdk-lambda'
-      @lambda_client ||= create_aws_interface(::Aws::Lambda::Client, region: new_resource.region)
+      @lambda_client ||= create_aws_interface(::Aws::Lambda::Client, region: new_resource.region, **options)
     end
 
     def lambda_zip

@@ -75,4 +75,20 @@ unless deleting
     batch_size(phase == 'create' ? 5 : 10)
     enabled(phase == 'update')
   end
+
+  aws_lambda_invoke name do
+    region 'us-west-2'
+    qualifier 'current'
+    payload({ request: 'fixture-request' })
+    return_key 'lambda-contract-result'
+    not_if { ENV['LAMBDA_CONTRACT_REPEAT'] == 'true' }
+  end
+
+  ruby_block 'consume Lambda JSON from Chef run state' do
+    not_if { ENV['LAMBDA_CONTRACT_REPEAT'] == 'true' }
+    block do
+      expected = { 'generation' => phase == 'create' ? 'first' : 'second', 'request' => 'fixture-request' }
+      raise 'Unexpected Lambda result' unless node.run_state['lambda-contract-result'] == expected
+    end
+  end
 end

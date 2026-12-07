@@ -44,7 +44,7 @@ Dir.mktmpdir('lambda-contract-') do |workspace|
       code = phase == 'create' ? 'first' : 'second'
       current = env.merge('LAMBDA_CONTRACT_PHASE' => phase, 'LAMBDA_CONTRACT_CODE' => archives.fetch(code))
       harness.converge(current)
-      harness.converge(current, unchanged: true)
+      harness.converge(current.merge('LAMBDA_CONTRACT_REPEAT' => 'true'), unchanged: true)
       harness.verify('lambda-deployed', current)
     end
   ensure

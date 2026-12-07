@@ -15,6 +15,7 @@ This is a resource-only cookbook. The legacy top-level recipes `aws::default` an
 Included resources:
 
 - [Secrets Manager secrets](documentation/aws_secretsmanager_secret.md)
+- [Lambda functions and integrations](documentation/aws_lambda.md)
 - CloudFormation Stack Management (`aws_cloudformation_stack`)
 - [Application and Network Load Balancers](documentation/aws_elbv2.md)
 - CloudWatch (`aws_cloudwatch`, [log groups](documentation/aws_cloudwatch_log_group.md), [metric filters](documentation/aws_cloudwatch_log_metric_filter.md))
