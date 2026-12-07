@@ -2,6 +2,34 @@
 
 This file is used to list changes made in each version of the aws cookbook.
 
+## [10.3.0](https://github.com/sous-chefs/aws/compare/v10.2.0...v10.3.0) (2026-12-07)
+
+
+### Features
+
+* **cloudwatch:** manage log groups and metric filters ([#649](https://github.com/sous-chefs/aws/issues/649)) ([2aa3636](https://github.com/sous-chefs/aws/commit/2aa36363524739935d3c9e8b99c1aa400d1e0aaa))
+* **ebs:** modify existing volumes in place ([#663](https://github.com/sous-chefs/aws/issues/663)) ([26361cf](https://github.com/sous-chefs/aws/commit/26361cf16579c326910f3befcdc6c244b4777e97))
+* **elb:** manage Application and Network load balancers ([#656](https://github.com/sous-chefs/aws/issues/656)) ([83fd789](https://github.com/sous-chefs/aws/commit/83fd78938a27a23713f551e4a397fad1d870247f))
+* **lambda:** deploy functions and publish layers and versions ([#670](https://github.com/sous-chefs/aws/issues/670)) ([430f46c](https://github.com/sous-chefs/aws/commit/430f46c00c9eaf0ca5090346fb7070d727b91a6e))
+* **lambda:** expose synchronous invocation results to Chef ([#672](https://github.com/sous-chefs/aws/issues/672)) ([c0c8111](https://github.com/sous-chefs/aws/commit/c0c81118c643f54cff016ac02a463ba14dc9f019))
+* **lambda:** manage aliases permissions and SQS mappings ([#671](https://github.com/sous-chefs/aws/issues/671)) ([87afff6](https://github.com/sous-chefs/aws/commit/87afff6d43b7e972a1c5ce9d30a46cc9f6fbfb5e))
+* **secretsmanager:** create and update secret values ([#667](https://github.com/sous-chefs/aws/issues/667)) ([cdcb0c5](https://github.com/sous-chefs/aws/commit/cdcb0c52b76fb5d423387014dfdd504316d9fc3c))
+* **secretsmanager:** schedule secret deletion with recovery ([#668](https://github.com/sous-chefs/aws/issues/668)) ([13bbea4](https://github.com/sous-chefs/aws/commit/13bbea48f3a2cba85b06c7ac36c6224f75fc66ea))
+* **sqs:** configure queue encryption and dead-letter routing ([#653](https://github.com/sous-chefs/aws/issues/653)) ([4a623d4](https://github.com/sous-chefs/aws/commit/4a623d41caa1d30689c7bcc5c6f5291ed36006cd))
+* **sqs:** manage queue policies and tags ([#652](https://github.com/sous-chefs/aws/issues/652)) ([f7588e0](https://github.com/sous-chefs/aws/commit/f7588e06fe0f2d9d432cca227361a94e2f869d8b))
+* **sqs:** manage standard and FIFO queues ([#651](https://github.com/sous-chefs/aws/issues/651)) ([c6ef802](https://github.com/sous-chefs/aws/commit/c6ef80269510122173bbe79970041c36840c151f))
+
+
+### Bug Fixes
+
+* **cloudwatch:** reconcile metric alarms ([#648](https://github.com/sous-chefs/aws/issues/648)) ([48d6309](https://github.com/sous-chefs/aws/commit/48d63096e341bb02741d801d1823c07a52ea2b37))
+* **ebs:** delete volumes by ID and handle missing volumes ([#660](https://github.com/sous-chefs/aws/issues/660)) ([397d3ab](https://github.com/sous-chefs/aws/commit/397d3abe35134051bd3dc5a73b00e63d1c8ce7be))
+* **ebs:** diagnose delayed KMS volume creation failures ([d921390](https://github.com/sous-chefs/aws/commit/d921390dd473760832e81519d4f764492b595fc1))
+* **ebs:** reconcile existing attachments and no-op detaches ([#661](https://github.com/sous-chefs/aws/issues/661)) ([c9658df](https://github.com/sous-chefs/aws/commit/c9658df8c37e3c256b0c4b3b59d453189f720dd9))
+* **ebs:** tag volumes and snapshots at creation ([#662](https://github.com/sous-chefs/aws/issues/662)) ([77f09f1](https://github.com/sous-chefs/aws/commit/77f09f16a72942691b203b173813fec54d9fa8e1))
+* **elb:** reconcile Classic load balancer registration safely ([#655](https://github.com/sous-chefs/aws/issues/655)) ([f2807da](https://github.com/sous-chefs/aws/commit/f2807daa900473515d22689859b9281cae9d0a75))
+* **ssm:** reject writes to Secrets Manager references ([#666](https://github.com/sous-chefs/aws/issues/666)) ([c219b3f](https://github.com/sous-chefs/aws/commit/c219b3f59c9fe38d537fbfbecc522340d0aab024))
+
 ## [10.2.0](https://github.com/sous-chefs/aws/compare/v10.1.0...v10.2.0) (2026-12-03)
 
 
