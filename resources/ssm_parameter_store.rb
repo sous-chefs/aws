@@ -115,9 +115,7 @@ action :delete do
     name: new_resource.path,
   }
   Chef::Log.info "Deleting Parameter: #{new_resource.path}"
-  ssm_client.delete_parameter(request)
-rescue Aws::SSM::Errors::ParameterNotFound
-  Chef::Log.debug "Parameter already absent: #{new_resource.path}"
+  delete_parameter(request)
 end
 
 action_class do
@@ -134,6 +132,12 @@ action_class do
     if new_resource.path.is_a?(String) && new_resource.path.start_with?('/aws/reference/secretsmanager/')
       raise ArgumentError, 'Secrets Manager references are read-only in SSM. Manage the secret in AWS Secrets Manager.'
     end
+  end
+
+  def delete_parameter(request)
+    ssm_client.delete_parameter(request)
+  rescue Aws::SSM::Errors::ParameterNotFound
+    Chef::Log.debug "Parameter already absent: #{new_resource.path}"
   end
 
   def write_parameter
