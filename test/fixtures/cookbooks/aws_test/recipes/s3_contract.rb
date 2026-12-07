@@ -39,6 +39,18 @@ when 'setup'
     kms_key_arn kms_key if kms_key
     bucket_key_enabled !kms_key.nil?
   end
+when 'website', 'website-update'
+  error_page = ENV.fetch('S3_CONTRACT_PHASE') == 'website' ? '404.html' : 'errors/not-found.html'
+  website = { index_document: { suffix: 'index.html' }, error_document: { key: error_page } }
+  aws_s3_bucket_website bucket_name do
+    region aws_region
+    website_configuration website
+  end
+when 'website-delete'
+  aws_s3_bucket_website bucket_name do
+    region aws_region
+    action :delete
+  end
 when 'put'
   aws_s3_object object_key do
     region aws_region
