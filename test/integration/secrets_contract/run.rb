@@ -22,6 +22,10 @@ Dir.mktmpdir('secrets-contract-') do |workspace|
       harness.converge(phase_env.merge('SECRETS_CONTRACT_REPEAT' => 'true'), unchanged: true, hidden_values: hidden_values)
       harness.verify('secret-value', phase_env)
     end
+    removed = env.merge('SECRETS_CONTRACT_PHASE' => 'delete')
+    harness.converge(removed)
+    harness.converge(removed, unchanged: true)
+    harness.verify('secret-deletion', removed)
   ensure
     begin
       client.delete_secret(secret_id: name, force_delete_without_recovery: true)

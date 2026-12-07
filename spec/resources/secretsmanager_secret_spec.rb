@@ -52,4 +52,22 @@ describe 'aws_secretsmanager_secret' do
     expect { converge_secret(secret_string: 'fixture-secret') }.to raise_error(RuntimeError, /scheduled for deletion/)
     expect(operations).to eq([:describe_secret])
   end
+
+  it 'schedules deletion once and honours the recovery window' do
+    client.stub_responses(:describe_secret, [{ arn: arn }, { arn: arn, deleted_date: Time.now }])
+
+    converge_secret(action: :delete, recovery_window_in_days: 7)
+    converge_secret(action: :delete, recovery_window_in_days: 7)
+
+    expect(operations).to eq(%i(describe_secret delete_secret describe_secret))
+    expect(client.api_requests[1][:params]).to eq(secret_id: arn, recovery_window_in_days: 7)
+  end
+
+  it 'skips deletion when a secret is absent' do
+    client.stub_responses(:describe_secret, 'ResourceNotFoundException')
+
+    converge_secret(action: :delete)
+
+    expect(operations).to eq([:describe_secret])
+  end
 end

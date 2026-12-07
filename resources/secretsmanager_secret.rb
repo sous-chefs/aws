@@ -11,6 +11,10 @@ property :secret_name, String, name_property: true
 property :secret_string, String, required: [:create], sensitive: true
 property :sensitive, [true, false], default: true
 
+property :recovery_window_in_days, Integer, default: 30, callbacks: {
+  'must be between 7 and 30 days' => ->(days) { (7..30).cover?(days) },
+}
+
 action :create do
   metadata = secret_metadata
   if metadata.nil?
@@ -24,6 +28,15 @@ action :create do
       converge_by("update Secrets Manager secret #{new_resource.secret_name}") do
         secrets_manager.put_secret_value(secret_id: metadata.arn, secret_string: new_resource.secret_string)
       end
+    end
+  end
+end
+
+action :delete do
+  metadata = secret_metadata
+  if metadata && !metadata.deleted_date
+    converge_by("schedule deletion of Secrets Manager secret #{new_resource.secret_name}") do
+      secrets_manager.delete_secret(secret_id: metadata.arn, recovery_window_in_days: new_resource.recovery_window_in_days)
     end
   end
 end
