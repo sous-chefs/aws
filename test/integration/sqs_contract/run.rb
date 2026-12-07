@@ -8,7 +8,7 @@ abort 'Usage: run.rb emulator' unless ARGV == ['emulator']
 
 env = { 'SQS_CONTRACT_PREFIX' => "sous-chefs-sqs-#{SecureRandom.hex(12)}" }
 Dir.mktmpdir('sqs-contract-') do |workspace|
-  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), emulator: true, service: 'sqs')
+  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::sqs_contract', emulator: true, service: 'sqs')
   %w(create update preserve delete).each do |phase|
     phase_env = env.merge('SQS_CONTRACT_PHASE' => phase)
     harness.converge(phase_env, unchanged: phase == 'preserve')
