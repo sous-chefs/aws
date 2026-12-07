@@ -98,3 +98,20 @@ control 'bucket-policy-enforcement' do
     end
   end
 end
+
+{ 'website' => '404.html', 'website-update' => 'errors/not-found.html' }.each do |phase, error_key|
+  control phase do
+    describe 'the stored website configuration' do
+      subject { s3.get_bucket_website(bucket: bucket).to_h }
+      it { should eq(index_document: { suffix: 'index.html' }, error_document: { key: error_key }) }
+    end
+  end
+end
+
+control 'website-delete' do
+  describe 'the website configuration lookup' do
+    it 'reports that the configuration no longer exists' do
+      expect { s3.get_bucket_website(bucket: bucket) }.to raise_error(Aws::S3::Errors::NoSuchWebsiteConfiguration)
+    end
+  end
+end

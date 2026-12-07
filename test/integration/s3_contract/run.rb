@@ -48,6 +48,7 @@ class S3Contract
     converge('setup')
     @harness.verify('bucket-settings', @env)
     converge('setup', unchanged: true)
+    verify_website unless @live
     wait_for_live_versioning
 
     previous = upload('first version')
@@ -76,6 +77,14 @@ class S3Contract
   end
 
   private
+
+  def verify_website
+    %w(website website-update website-delete).each do |phase|
+      converge(phase)
+      converge(phase, unchanged: true)
+      @harness.verify(phase, @env)
+    end
+  end
 
   def configure_live
     require 'aws-sdk-core'
