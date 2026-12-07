@@ -2,7 +2,6 @@
 
 require 'spec_helper'
 require 'aws-sdk-lambda'
-require 'stringio'
 
 describe 'aws_lambda_invoke' do
   platform 'ubuntu', '24.04'
@@ -47,11 +46,15 @@ describe 'aws_lambda_invoke' do
   it 'rejects malformed response JSON without echoing it' do
     client.stub_responses(:invoke, payload: 'fixture-malformed-response')
 
-    expect { converge_invoke }.to raise_error(RuntimeError, 'Lambda response is not valid JSON')
+    expect { converge_invoke }.to raise_error(RuntimeError, /Lambda response is not valid JSON/) do |error|
+      expect(error.message).not_to include('fixture-malformed-response')
+    end
   end
 
   it 'rejects malformed request JSON before invoking' do
-    expect { converge_invoke('fixture-malformed-request') }.to raise_error(RuntimeError, 'Lambda request is not valid JSON')
+    expect { converge_invoke('fixture-malformed-request') }.to raise_error(RuntimeError, /Lambda request is not valid JSON/) do |error|
+      expect(error.message).not_to include('fixture-malformed-request')
+    end
     expect(client.api_requests).to be_empty
   end
 end
