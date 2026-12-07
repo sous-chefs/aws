@@ -17,7 +17,7 @@ env = {
 
 Dir.mktmpdir('identity-contract-') do |workspace|
   services = { 'iam' => :iam, 'ssm' => :ssm, 'core' => :sts }
-  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), emulator: true, service: services)
+  harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::identity_contract', emulator: true, service: services)
   begin
     initial = env.merge('IDENTITY_CONTRACT_PHASE' => 'create')
     harness.converge(initial)

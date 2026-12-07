@@ -26,10 +26,7 @@ kinesis = Aws::Kinesis::Client.new(**options)
 
 Dir.mktmpdir('orchestration-contract-') do |workspace|
   workspace = File.realpath(workspace)
-  harness = AwsIntegration::Harness.new(__dir__, workspace, emulator: true, service: services)
-  fixture_files = File.join(workspace, 'cookbooks', 'aws_integration', 'files', 'default')
-  FileUtils.mkdir_p(fixture_files)
-  FileUtils.cp(File.join(__dir__, 'template.json'), fixture_files)
+  harness = AwsIntegration::Harness.new(__dir__, workspace, recipe: 'aws_test::orchestration_contract', emulator: true, service: services)
 
   create_env = env.merge('ORCHESTRATION_CONTRACT_ACTION' => 'create')
   harness.converge(create_env)

@@ -28,7 +28,7 @@ env = {
 
 begin
   Dir.mktmpdir('ebs-live-') do |workspace|
-    harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), emulator: false, service: 'ec2')
+    harness = AwsIntegration::Harness.new(__dir__, File.realpath(workspace), recipe: 'aws_test::ebs_live', emulator: false, service: 'ec2')
     harness.converge(env)
     volume = ec2.describe_volumes(filters: filters).volumes.fetch(0)
     unless volume.encrypted && volume.kms_key_id == key &&

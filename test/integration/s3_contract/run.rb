@@ -28,8 +28,11 @@ class S3Contract
       @env['AWS_S3_TEST_KMS_KEY_ARN'] = nil
     end
     @env['S3_CONTRACT_LIVE'] = @live ? '1' : '0'
-    @harness = AwsIntegration::Harness.new(__dir__, @workspace, emulator: !@live,
-                                                                service: 's3', sdk_options: { force_path_style: true })
+    @harness = AwsIntegration::Harness.new(
+      __dir__, @workspace,
+      recipe: 'aws_test::s3_contract', emulator: !@live, service: 's3',
+      sdk_options: { force_path_style: true }, chef_config: File.join(__dir__, 'chef_config.rb')
+    )
     @s3 = Aws::S3::Client.new(@client_options)
   end
 

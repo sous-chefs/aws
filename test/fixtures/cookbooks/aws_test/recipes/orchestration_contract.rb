@@ -7,7 +7,7 @@ zone = "#{prefix}.example.com"
 
 aws_cloudformation_stack prefix do
   region aws_region
-  template_source 'template.json'
+  template_source 'cloudformation-test-stack.json'
   parameters [{ parameter_key: 'Environment', parameter_value: 'integration' }]
   action operation
 end
