@@ -64,4 +64,35 @@ describe 'aws_sqs_queue' do
     expect { converge_queue }.to raise_error(Aws::SQS::Errors::AccessDenied)
     expect(requests.map(&:first)).to eq([:get_queue_url])
   end
+
+  it 'skips policy writes when the JSON documents match' do
+    client.stub_responses(:get_queue_url, queue_url: url)
+    client.stub_responses(:get_queue_attributes, attributes: { 'Policy' => '{"Statement":[],"Version":"2012-10-17"}' })
+
+    converge_queue(policy: { Version: '2012-10-17', Statement: [] })
+
+    expect(requests.map(&:first)).to eq(%i(get_queue_url get_queue_attributes))
+  end
+
+  it 'clears the policy and removes obsolete tags before writing replacements' do
+    client.stub_responses(:get_queue_url, queue_url: url)
+    client.stub_responses(:get_queue_attributes, attributes: { 'Policy' => '{"Statement":[]}' })
+    client.stub_responses(:list_queue_tags, tags: { 'Previous' => 'tag', 'aws:managed' => 'system' })
+
+    converge_queue(policy: :none, tags: { 'Replacement' => 'tag' })
+
+    expect(requests.last(4)).to eq([
+                                     [:set_queue_attributes, { queue_url: url, attributes: { 'Policy' => '' } }],
+                                     [:list_queue_tags, { queue_url: url }],
+                                     [:untag_queue, { queue_url: url, tag_keys: ['Previous'] }],
+                                     [:tag_queue, { queue_url: url, tags: { 'Replacement' => 'tag' } }],
+                                   ])
+  end
+
+  it 'validates replacement tags before making any AWS calls' do
+    [{ 'Replacement' => 123 }, { 'aws:replacement' => 'tag' }, { 'Replacement' => 'aws:tag' }].each do |tags|
+      expect { converge_queue(tags: tags, policy: :none) }.to raise_error(ArgumentError, /SQS queue tags/)
+    end
+    expect(requests).to be_empty
+  end
 end

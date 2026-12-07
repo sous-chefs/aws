@@ -179,3 +179,18 @@ AWS_EBS_TEST_LIVE=1 AWS_EBS_TEST_ACCOUNT=123456789012 \
   AWS_EBS_TEST_KMS_KEY_ARN=arn:aws:kms:us-west-2:123456789012:key/example \
   chef exec ruby test/integration/ebs_live/run.rb
 ```
+
+### Opt-in live SQS legacy SDK acceptance
+
+The SQS emulator suite exercises tagging with Workstation's current JSON
+protocol SDK. The pinned emulator rejects legacy Query protocol tag updates.
+To check the cookbook's pinned SDK against AWS, install the SQS and core gems
+declared in the cookbook metadata into an isolated Ruby environment and run:
+
+```bash
+AWS_SQS_TEST_LIVE=1 AWS_SQS_TEST_ACCOUNT=123456789012 \
+  ruby test/integration/sqs_contract/live_legacy_tags.rb
+```
+
+The script checks the caller's account, uses `us-west-2`, and deletes its
+temporary queue after checking tag creation, removal, and updates.

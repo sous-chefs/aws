@@ -18,3 +18,9 @@ aws_sqs_queue 'orders.fifo' do
   content_based_deduplication true
 end
 ```
+
+## Policy and tags
+
+Set `policy` to the complete access policy as a Ruby hash or a JSON string.
+Use `:none` to remove the policy. Set `tags` to the complete desired tag map
+or `{}` to remove all tags. Omit either property to preserve it.
