@@ -23,7 +23,7 @@ jobs:
       S3_CONTRACT_REGION: ${{ vars.AWS_S3_TEST_REGION }}
     steps:
       - uses: actions/checkout@v7
-      - uses: sous-chefs/.github/.github/actions/install-workstation@main
+      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.4
       - uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_S3_TEST_ROLE_ARN }}
