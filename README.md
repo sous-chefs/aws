@@ -155,6 +155,12 @@ Note that this also accepts other profiles if they are supplied via the `ENV['AW
 
 If your instance has an IAM role, then the credentials can be automatically resolved by the cookbook using Amazon instance metadata API.
 
+For resources using the shared AWS client, set `aws_assume_role_arn` and
+`aws_role_session_name` together to assume a role. Supply both `aws_access_key`
+and `aws_secret_access_key` plus `aws_session_token` for temporary source
+credentials. Omit all three to use the SDK credential chain. Partial settings
+raise an error before the client starts.
+
 You can then omit the authentication properties `aws_secret_access_key` and `aws_access_key` when using the resource.
 
 Of course, the instance role must have the required policies. Here is a sample policy for EBS volume management:
@@ -232,14 +238,15 @@ sts = ::Aws::AssumeRoleCredentials.new(
   serial_number: node['aws']['mfa_serial'],
   token_code: node['aws']['mfa_code']
 )
+credentials = sts.credentials
 
 aws_cloudformation_stack 'kitchen-test-stack' do
   action :create
   template_source 'cloudformation-test-stack.json'
   parameters [{ parameter_key: 'Environment', parameter_value: 'integration' }]
-  aws_access_key sts.access_key_id
-  aws_secret_access_key sts.secret_access_key
-  aws_session_token sts.session_token
+  aws_access_key credentials.access_key_id
+  aws_secret_access_key credentials.secret_access_key
+  aws_session_token credentials.session_token
 end
 ```
 
