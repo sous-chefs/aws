@@ -10,9 +10,20 @@ All resources support `region`, `aws_access_key`, `aws_secret_access_key`, `aws_
 
 ## Actions
 
-- `:create`
-- `:remove`
+- `:update` (default) adds missing keys and changes only values that differ.
+- `:add` preserves existing values.
+- `:remove` requires both key and value to match.
+- `:force_remove` removes matching keys regardless of value.
 
-## Notes
+Pass a single instance, snapshot or volume ID as the name or set `resource_id`
+to one ID or an array. Each distinct target is compared separately across all
+pages of DescribeTags. The resource skips reserved `aws:` keys and leaves
+unlisted tags unchanged. Updates on multiple targets are separate operations.
 
-Use the resource name shown in this document as the public DSL entrypoint. For property details and examples, see the main README and the corresponding resource implementation in `resources/`.
+```ruby
+aws_resource_tag 'test fleet' do
+  resource_id %w(i-123456789abcdef01 vol-1234abcd)
+  tags('Environment' => 'test')
+  action :add
+end
+```
