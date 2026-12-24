@@ -287,7 +287,7 @@ Manage CloudFormation stacks.
 
 #### Properties
 
-- `template_source`: Required - the location of the CloudFormation template file. The file should be stored in the `files` directory in the cookbook.
+- For `:create`, supply exactly one of `template_source` (a cookbook file), `template_body` (inline JSON or YAML), or `template_url` (an HTTPS URL accompanied by `template_sha256`). See [CloudFormation examples](documentation/aws_cloudformation_stack.md). Deletion requires no template.
 - `parameters`: An array of `parameter_key` and `parameter_value` pairs for parameters in the template. Follow the syntax in the example above.
 - `disable_rollback`: Set this to `true` if you want stack rollback to be disabled if creation of the stack fails. Default: `false`
 - `stack_policy_body`: Optionally define a stack policy to apply to the stack, mainly used in protecting stack resources after they are created. For more information, see [Prevent Updates to Stack Resources](http://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html) in the CloudFormation user guide.
