@@ -45,7 +45,7 @@ jobs:
       EC2_SSH_KEY_PATH: ${{ secrets.EC2_SSH_KEY_PATH }}
     steps:
       - uses: actions/checkout@v7
-      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.4
+      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.5
       - name: Kitchen live suite
         run: |
           KITCHEN_LOCAL_YAML=kitchen.live.yml kitchen test ${{ matrix.suite }}-ubuntu-2404 --destroy=always

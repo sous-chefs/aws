@@ -26,7 +26,7 @@ jobs:
       EMULATOR_SUITE: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v7
-      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.4
+      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.5
       - name: Install pinned AWS Emulator
         run: |
           package="${RUNNER_TEMP}/aws-emulator.deb"
@@ -42,13 +42,13 @@ jobs:
       checks: write
       pull-requests: write
       statuses: write
-    uses: sous-chefs/.github/.github/workflows/lint-unit.yml@v9.0.4
+    uses: sous-chefs/.github/.github/workflows/lint-unit.yml@v9.0.5
 
   workstation:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.4
+      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.5
       - name: Cookstyle
         run: chef exec cookstyle
         env:
@@ -63,7 +63,7 @@ jobs:
     needs: [lint-unit, workstation]
     steps:
       - uses: actions/checkout@v7
-      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.4
+      - uses: sous-chefs/.github/.github/actions/install-workstation@v9.0.5
       - name: Kitchen API smoke test
         run: KITCHEN_LOCAL_YAML=kitchen.dokken.yml kitchen test default-ubuntu-2404 --destroy=always
         env:
