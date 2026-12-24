@@ -70,30 +70,40 @@ module AwsCookbook
       if opts[:mock] || stub_aws_responses? # return a mocked interface
         aws_interface_opts[:stub_responses] = configured_stub_responses(aws_interface) || true
       else # return a real interface with credentials setup
-        if !new_resource.aws_access_key.to_s.empty? && !new_resource.aws_secret_access_key.to_s.empty?
-          Chef::Log.debug('Using resource-defined credentials')
-          aws_interface_opts[:credentials] = ::Aws::Credentials.new(
-            new_resource.aws_access_key,
-            new_resource.aws_secret_access_key,
-            new_resource.aws_session_token
-          )
-        else
-          Chef::Log.debug('Using local credential chain')
+        credentials = resource_credentials
+        role = new_resource.aws_assume_role_arn
+        session = new_resource.aws_role_session_name
+        if role.to_s.strip.empty? != session.to_s.strip.empty?
+          raise ArgumentError, 'Set aws_assume_role_arn and aws_role_session_name together'
         end
 
-        if !new_resource.aws_assume_role_arn.to_s.empty? && !new_resource.aws_role_session_name.to_s.empty?
-          Chef::Log.debug("Assuming role #{new_resource.aws_assume_role_arn}")
-          sts_client = ::Aws::STS::Client.new(region: opts[:region],
-                                              http_proxy: ENV['http_proxy'],
-                                              access_key_id: new_resource.aws_access_key,
-                                              secret_access_key: new_resource.aws_secret_access_key)
-          creds = ::Aws::AssumeRoleCredentials.new(client: sts_client, role_arn: new_resource.aws_assume_role_arn, role_session_name: new_resource.aws_role_session_name)
-          aws_interface_opts[:credentials] = creds
+        unless role.to_s.strip.empty?
+          sts_options = aws_interface_opts.slice(:region, :http_proxy, :use_fips_endpoint)
+          sts_options[:credentials] = credentials if credentials
+          credentials = ::Aws::AssumeRoleCredentials.new(
+            client: ::Aws::STS::Client.new(sts_options),
+            role_arn: role,
+            role_session_name: session
+          )
         end
+        aws_interface_opts[:credentials] = credentials if credentials
       end
 
-      Chef::Log.debug("Initializing interface with client interface options: #{aws_interface_opts}")
+      Chef::Log.debug("Initializing #{aws_interface} in #{opts[:region]}")
       aws_interface.new(aws_interface_opts)
+    end
+
+    def resource_credentials
+      key = new_resource.aws_access_key
+      secret = new_resource.aws_secret_access_key
+      token = new_resource.aws_session_token
+      return if [key, secret, token].all? { |part| part.to_s.strip.empty? }
+
+      if key.to_s.strip.empty? || secret.to_s.strip.empty?
+        raise ArgumentError, 'Set aws_access_key and aws_secret_access_key together when supplying credentials'
+      end
+
+      ::Aws::Credentials.new(key, secret, token)
     end
   end
 end
