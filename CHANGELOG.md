@@ -2,6 +2,19 @@
 
 This file is used to list changes made in each version of the aws cookbook.
 
+## [10.5.0](https://github.com/sous-chefs/aws/compare/v10.4.0...v10.5.0) (2026-12-24)
+
+
+### Features
+
+* support remote and inline CloudFormation stack templates ([#682](https://github.com/sous-chefs/aws/issues/682)) ([de6976f](https://github.com/sous-chefs/aws/commit/de6976f57918b2ea8bda140447c505f6657d77a2))
+
+
+### Bug Fixes
+
+* preserve temporary credentials and validate AWS role settings ([#681](https://github.com/sous-chefs/aws/issues/681)) ([cc42d61](https://github.com/sous-chefs/aws/commit/cc42d6137cafe277d88c33428da389c55f88846d))
+* reconcile EC2 tags independently across multiple resources ([#680](https://github.com/sous-chefs/aws/issues/680)) ([f970950](https://github.com/sous-chefs/aws/commit/f970950466423509d934693a2fbb0a19a4db52b0))
+
 ## [10.4.0](https://github.com/sous-chefs/aws/compare/v10.3.0...v10.4.0) (2026-12-07)
 
 
